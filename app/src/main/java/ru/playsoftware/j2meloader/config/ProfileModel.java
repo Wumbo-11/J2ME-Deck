@@ -200,8 +200,9 @@ public class ProfileModel {
 		showKeyboard = true;
 		touchInput = true;
 
+		vkType = VirtualKeyboard.TYPE_LEMUROID;
 		vkButtonShape = VirtualKeyboard.SHAPE_ROUND_RECT;
-		vkAlpha = 64;
+		vkAlpha = 165;
 
 		vkBgColor = 0xD0D0D0;
 		vkFgColor = 0x000080;

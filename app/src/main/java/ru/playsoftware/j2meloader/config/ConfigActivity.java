@@ -400,6 +400,26 @@ public class ConfigActivity extends AppCompatActivity implements View.OnClickLis
 		ShaderTuneAlert.newInstance(shader).show(getSupportFragmentManager(), "ShaderTuning");
 	}
 
+	private void installBuiltinShaders(File dir) {
+		String[] files = {
+				"sharp_hd.ini", "sharp_hd.vsh", "sharp_hd.fsh",
+				"xbr_hd.ini", "xbr_hd.vsh", "xbr_hd.fsh"
+		};
+		byte[] buf = new byte[4096];
+		for (String name : files) {
+			File outFile = new File(dir, name);
+			if (outFile.exists()) continue;
+			try (java.io.InputStream in = getAssets().open("shaders/builtin/" + name);
+				 java.io.FileOutputStream out = new java.io.FileOutputStream(outFile)) {
+				int read;
+				while ((read = in.read(buf)) != -1) {
+					out.write(buf, 0, read);
+				}
+			} catch (IOException ignored) {
+			}
+		}
+	}
+
 	private void initShaderSpinner() {
 		if (shaders != null) {
 			return;
@@ -409,6 +429,7 @@ public class ConfigActivity extends AppCompatActivity implements View.OnClickLis
 			//noinspection ResultOfMethodCallIgnored
 			dir.mkdirs();
 		}
+		installBuiltinShaders(dir);
 		shaders = new ArrayList<>();
 		ArrayAdapter<ShaderInfo> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, shaders);
 		adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);

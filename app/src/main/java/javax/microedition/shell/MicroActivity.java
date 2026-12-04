@@ -167,7 +167,7 @@ public class MicroActivity extends AppCompatActivity {
 		if (vk != null) {
 			vk.setView(binding.overlay);
 			binding.overlay.addLayer(vk);
-			if (vk.isPhone()) {
+			if (vk.isPhone() && !vk.isLemuroid()) {
 				orientation = ORIENTATION_PORTRAIT;
 			}
 		}
@@ -434,7 +434,7 @@ public class MicroActivity extends AppCompatActivity {
 		} else if (id == R.id.action_lock_orientation) {
 			if (item.isChecked()) {
 				VirtualKeyboard vk = ContextHolder.getVk();
-				int orientation = vk != null && vk.isPhone() ? ORIENTATION_PORTRAIT : microLoader.getOrientation();
+				int orientation = vk != null && vk.isPhone() && !vk.isLemuroid() ? ORIENTATION_PORTRAIT : microLoader.getOrientation();
 				setOrientation(orientation);
 				item.setChecked(false);
 			} else {
@@ -593,7 +593,7 @@ public class MicroActivity extends AppCompatActivity {
 				.setSingleChoiceItems(R.array.PREF_VK_TYPE_ENTRIES, vk.getLayout(), null)
 				.setPositiveButton(android.R.string.ok, (d, w) -> {
 					vk.setLayout(((AlertDialog) d).getListView().getCheckedItemPosition());
-					if (vk.isPhone()) {
+					if (vk.isPhone() && !vk.isLemuroid()) {
 						setOrientation(ORIENTATION_PORTRAIT);
 					} else {
 						setOrientation(microLoader.getOrientation());

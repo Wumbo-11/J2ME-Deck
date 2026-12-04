@@ -204,6 +204,7 @@
     <string name="pref_vk_type_numbers_arrows">Numbers &amp; arrows</string>
     <string name="pref_vk_type_phone">Phone</string>
     <string name="pref_vk_type_phone_arrows">Phone (arrows)</string>
+    <string name="pref_vk_type_lemuroid">Lemuroid Gamepad</string>
     <string name="pref_wakelock_title">Keep screen on</string>
     <string name="PREF_WIDTH">Width</string>
     <string name="profiles">Profiles</string>

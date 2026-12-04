@@ -79,6 +79,7 @@ public class VirtualKeyboard implements Overlay, Runnable {
 	private static final int TYPE_ARR_NUM = 4;
 	private static final int TYPE_NUMBERS = 5;
 	private static final int TYPE_ARROWS = 6;
+	public static final int TYPE_LEMUROID = 7;
 
 	private static final float PHONE_KEY_ROWS = 5;
 	private static final float PHONE_KEY_SCALE_X = 2.0f;
@@ -86,34 +87,34 @@ public class VirtualKeyboard implements Overlay, Runnable {
 	private static final long[] REPEAT_INTERVALS = {200, 400, 128, 128, 128, 128, 128};
 
 	private static final int SCREEN = -1;
-	private static final int KEY_NUM1 = 0;
-	private static final int KEY_NUM2 = 1;
-	private static final int KEY_NUM3 = 2;
-	private static final int KEY_NUM4 = 3;
-	private static final int KEY_NUM5 = 4;
-	private static final int KEY_NUM6 = 5;
-	private static final int KEY_NUM7 = 6;
-	private static final int KEY_NUM8 = 7;
-	private static final int KEY_NUM9 = 8;
-	private static final int KEY_NUM0 = 9;
-	private static final int KEY_STAR = 10;
-	private static final int KEY_POUND = 11;
-	private static final int KEY_SOFT_LEFT = 12;
-	private static final int KEY_SOFT_RIGHT = 13;
+	static final int KEY_NUM1 = 0;
+	static final int KEY_NUM2 = 1;
+	static final int KEY_NUM3 = 2;
+	static final int KEY_NUM4 = 3;
+	static final int KEY_NUM5 = 4;
+	static final int KEY_NUM6 = 5;
+	static final int KEY_NUM7 = 6;
+	static final int KEY_NUM8 = 7;
+	static final int KEY_NUM9 = 8;
+	static final int KEY_NUM0 = 9;
+	static final int KEY_STAR = 10;
+	static final int KEY_POUND = 11;
+	static final int KEY_SOFT_LEFT = 12;
+	static final int KEY_SOFT_RIGHT = 13;
 	private static final int KEY_D = 14;
 	private static final int KEY_C = 15;
 	private static final int KEY_UP_LEFT = 16;
-	private static final int KEY_UP = 17;
+	static final int KEY_UP = 17;
 	private static final int KEY_UP_RIGHT = 18;
-	private static final int KEY_LEFT = 19;
-	private static final int KEY_RIGHT = 20;
+	static final int KEY_LEFT = 19;
+	static final int KEY_RIGHT = 20;
 	private static final int KEY_DOWN_LEFT = 21;
-	private static final int KEY_DOWN = 22;
+	static final int KEY_DOWN = 22;
 	private static final int KEY_DOWN_RIGHT = 23;
-	private static final int KEY_FIRE = 24;
+	static final int KEY_FIRE = 24;
 	private static final int KEY_A = 25;
 	private static final int KEY_B = 26;
-	private static final int KEY_MENU = 27;
+	static final int KEY_MENU = 27;
 	private static final int KEYBOARD_SIZE = 28;
 
 	private static final float SCALE_SNAP_RADIUS = 0.05f;
@@ -188,6 +189,7 @@ public class VirtualKeyboard implements Overlay, Runnable {
 			Math.min(ContextHolder.getDisplayWidth(), ContextHolder.getDisplayHeight()) / 6.0f;
 	private float snapRadius;
 	private int layoutVariant;
+	private final LemuroidPad lemuroidPad = new LemuroidPad(this);
 
 	public VirtualKeyboard(ProfileModel settings) {
 		this.settings = settings;
@@ -228,7 +230,7 @@ public class VirtualKeyboard implements Overlay, Runnable {
 		if (layoutVariant == -1) {
 			layoutVariant = settings.vkType;
 			if (layoutVariant == TYPE_CUSTOM) {
-				layoutVariant = TYPE_NUM_ARR;
+				layoutVariant = TYPE_LEMUROID;
 			}
 		}
 		resetLayout(layoutVariant);
@@ -237,8 +239,8 @@ public class VirtualKeyboard implements Overlay, Runnable {
 				readLayout();
 			} catch (IOException e) {
 				e.printStackTrace();
-				resetLayout(TYPE_NUM_ARR);
-				layoutVariant = TYPE_NUM_ARR;
+				resetLayout(TYPE_LEMUROID);
+				layoutVariant = TYPE_LEMUROID;
 				saveLayout();
 			}
 		}
@@ -478,6 +480,9 @@ public class VirtualKeyboard implements Overlay, Runnable {
 				setSnap(KEY_D, KEY_DOWN_RIGHT, RectSnap.EXT_EAST, false);
 				setSnap(KEY_MENU, SCREEN, RectSnap.INT_NORTHEAST, false);
 			}
+			case TYPE_LEMUROID -> {
+				// Layout handled dynamically by LemuroidPad
+			}
 		}
 	}
 
@@ -486,6 +491,9 @@ public class VirtualKeyboard implements Overlay, Runnable {
 	}
 
 	public float getPhoneKeyboardHeight(float w, float h) {
+		if (layoutVariant == TYPE_LEMUROID) {
+			return Math.min(h * 0.44f, w * 1.02f);
+		}
 		return PHONE_KEY_ROWS * getKeySize(w, h) * PHONE_KEY_SCALE_Y;
 	}
 
@@ -803,8 +811,25 @@ public class VirtualKeyboard implements Overlay, Runnable {
 		}
 	}
 
+	public boolean isLemuroid() {
+		return layoutVariant == TYPE_LEMUROID;
+	}
+
+	private boolean isPortrait() {
+		if (screen != null && screen.width() > 0 && screen.height() > 0) {
+			return screen.width() <= screen.height();
+		}
+		if (overlayView != null && overlayView.getWidth() > 0 && overlayView.getHeight() > 0) {
+			return overlayView.getWidth() <= overlayView.getHeight();
+		}
+		MicroActivity activity = ContextHolder.getActivity();
+		return activity == null || activity.getResources().getConfiguration().orientation
+				!= android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+	}
+
 	public boolean isPhone() {
-		return layoutVariant == TYPE_PHONE || layoutVariant == TYPE_PHONE_ARROWS;
+		return layoutVariant == TYPE_PHONE || layoutVariant == TYPE_PHONE_ARROWS
+				|| (layoutVariant == TYPE_LEMUROID && isPortrait());
 	}
 
 	private void highlightGroup(int group) {
@@ -850,6 +875,16 @@ public class VirtualKeyboard implements Overlay, Runnable {
 	public void resize(RectF screen, float left, float top, float right, float bottom) {
 		this.screen = screen;
 		virtualScreen.set(left, top, right, bottom);
+		if (layoutVariant == TYPE_LEMUROID) {
+			float deckH = screen.width() <= screen.height()
+					? getPhoneKeyboardHeight(screen.width(), screen.height()) : 0f;
+			lemuroidPad.resize(screen.width(), screen.height(), deckH);
+			visible = true;
+			if (overlayView != null) {
+				overlayView.postInvalidate();
+			}
+			return;
+		}
 		snapRadius = keyScales[0];
 		for (int i = 1; i < keyScales.length; i++) {
 			if (keyScales[i] < snapRadius) {
@@ -888,6 +923,12 @@ public class VirtualKeyboard implements Overlay, Runnable {
 
 	@Override
 	public void paint(CanvasWrapper g) {
+		if (layoutVariant == TYPE_LEMUROID && layoutEditMode == LAYOUT_EOF) {
+			if (visible) {
+				lemuroidPad.paint(g, settings.vkAlpha);
+			}
+			return;
+		}
 		if (visible && (layoutEditMode != LAYOUT_EOF || settings.vkAlpha > 0)) {
 			for (VirtualKey key : keypad) {
 				if (key.visible) {
@@ -899,6 +940,9 @@ public class VirtualKeyboard implements Overlay, Runnable {
 
 	@Override
 	public boolean pointerPressed(int pointer, float x, float y) {
+		if (layoutVariant == TYPE_LEMUROID && layoutEditMode == LAYOUT_EOF) {
+			return lemuroidPad.pointerPressed(pointer, x, y);
+		}
 		switch (layoutEditMode) {
 			case LAYOUT_EOF -> {
 				if (pointer > associatedKeys.length) {
@@ -957,6 +1001,9 @@ public class VirtualKeyboard implements Overlay, Runnable {
 
 	@Override
 	public boolean pointerDragged(int pointer, float x, float y) {
+		if (layoutVariant == TYPE_LEMUROID && layoutEditMode == LAYOUT_EOF) {
+			return lemuroidPad.pointerDragged(pointer, x, y);
+		}
 		switch (layoutEditMode) {
 			case LAYOUT_EOF -> {
 				if (pointer > associatedKeys.length) {
@@ -1044,6 +1091,9 @@ public class VirtualKeyboard implements Overlay, Runnable {
 
 	@Override
 	public boolean pointerReleased(int pointer, float x, float y) {
+		if (layoutVariant == TYPE_LEMUROID && layoutEditMode == LAYOUT_EOF) {
+			return lemuroidPad.pointerReleased(pointer, x, y);
+		}
 		if (layoutEditMode == LAYOUT_EOF) {
 			if (pointer > associatedKeys.length) {
 				return false;
@@ -1104,6 +1154,9 @@ public class VirtualKeyboard implements Overlay, Runnable {
 
 	@Override
 	public void cancel() {
+		if (layoutVariant == TYPE_LEMUROID) {
+			lemuroidPad.resetAll();
+		}
 		for (VirtualKey key : keypad) {
 			key.selected = false;
 			handler.removeCallbacks(key);
@@ -1149,6 +1202,28 @@ public class VirtualKeyboard implements Overlay, Runnable {
 
 	private void vibrate() {
 		if (settings.vkFeedback) ContextHolder.vibrateKey(FEEDBACK_DURATION);
+	}
+
+	void vibrateKey() {
+		vibrate();
+	}
+
+	void invalidateOverlay() {
+		if (overlayView != null) {
+			overlayView.postInvalidate();
+		}
+	}
+
+	void dispatchKeyDown(int keyIndex) {
+		if (keyIndex >= 0 && keyIndex < keypad.length) {
+			keypad[keyIndex].onDown();
+		}
+	}
+
+	void dispatchKeyUp(int keyIndex) {
+		if (keyIndex >= 0 && keyIndex < keypad.length) {
+			keypad[keyIndex].onUp();
+		}
 	}
 
 	public void setView(View view) {
