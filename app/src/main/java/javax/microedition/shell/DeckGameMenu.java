@@ -103,10 +103,6 @@ final class DeckGameMenu {
 			VirtualKeyboard padVk = ContextHolder.getVk();
 			if (padVk != null) padVk.cycleLemuroidMode();
 		});
-		addRow(activity, list, "⛶", "Auto-Fit Device Screen (Toggle)", textPrimary, textSecondary, () -> {
-			dialog.dismiss();
-			activity.toggleAutoFitDeviceScreen();
-		});
 		addRow(activity, list, "⬇", "Save Progress (Backup)", textPrimary, textSecondary, () -> {
 			dialog.dismiss();
 			activity.quickSaveData();

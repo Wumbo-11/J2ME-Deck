@@ -22,7 +22,7 @@ android {
         applicationId = "ru.woesss.j2meloader"
         minSdk = rootProject.extra["minSdk"] as Int
         targetSdk = rootProject.extra["targetSdk"] as Int
-        versionCode = 48
+        versionCode = 48 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
         versionName = "0.87.1"
         resValue("string", "app_name", rootProject.name)
         resValue("string", "app_center", secret.getProperty("appCenterKey", ""))

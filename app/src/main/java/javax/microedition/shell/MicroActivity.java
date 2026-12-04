@@ -338,8 +338,19 @@ public class MicroActivity extends AppCompatActivity {
 	}
 
 	public void onDeckModeChanged() {
-		if (current instanceof Canvas) {
-			((Canvas) current).refreshLayout();
+		VirtualKeyboard vk = ContextHolder.getVk();
+		if (vk != null && vk.isLemuroidPureFullscreen()) {
+			setOrientation(ORIENTATION_PORTRAIT);
+			if (current instanceof Canvas) {
+				((Canvas) current).setScaleTypeMode(2);
+			}
+		} else {
+			if (microLoader != null) {
+				setOrientation(microLoader.getOrientation());
+			}
+			if (current instanceof Canvas) {
+				((Canvas) current).refreshLayout();
+			}
 		}
 	}
 
