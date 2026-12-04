@@ -130,6 +130,10 @@ final class DeckGameMenu {
 				vk.setLemuroidEditMode(checked);
 			}
 		});
+		addRow(activity, list, "🔄", "Rotate Screen (Portrait / Landscape)", textPrimary, textSecondary, () -> {
+			dialog.dismiss();
+			activity.toggleDeckOrientation();
+		});
 		addSwitchRow(activity, list, "🔒", "Lock Rotation", activity.isOrientationLocked(), textPrimary, textSecondary, checked -> {
 			activity.setDeckOrientationLocked(checked);
 		});

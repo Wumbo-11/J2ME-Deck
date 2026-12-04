@@ -167,6 +167,9 @@ public class MicroActivity extends AppCompatActivity {
 				if (microLoader.isAutoTouchGame()) {
 					vk.setLemuroidPureFullscreenDefault();
 				}
+				if (microLoader.isAutoLandscape()) {
+					orientation = ORIENTATION_LANDSCAPE;
+				}
 			} else if (vk.isPhone()) {
 				orientation = ORIENTATION_PORTRAIT;
 			}
@@ -392,6 +395,11 @@ public class MicroActivity extends AppCompatActivity {
 			int orientation = vk != null && vk.isPhone() && !vk.isLemuroid() ? ORIENTATION_PORTRAIT : microLoader.getOrientation();
 			setOrientation(orientation);
 		}
+	}
+
+	public void toggleDeckOrientation() {
+		int cur = getResources().getConfiguration().orientation;
+		setOrientation(cur == Configuration.ORIENTATION_LANDSCAPE ? ORIENTATION_PORTRAIT : ORIENTATION_LANDSCAPE);
 	}
 
 	public void openMidletSettings() {
