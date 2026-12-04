@@ -124,15 +124,7 @@ final class LemuroidPad {
 	private boolean edgeTriggered = false;
 	private Boolean darkOverride = null;
 
-	private final Runnable centerHoldRunnable = () -> {
-		if (centerPressed && !centerSecondaryTriggered) {
-			centerSecondaryTriggered = true;
-			vk.vibrateKey();
-			vk.dispatchKeyUp(VirtualKeyboard.KEY_FIRE);
-			vk.dispatchKeyDown(VirtualKeyboard.KEY_STAR);
-			vk.invalidateOverlay();
-		}
-	};
+	private final Runnable centerHoldRunnable;
 
 	// Pre-allocated drawing objects
 	private final Paint deckPaint = new Paint();
@@ -151,6 +143,15 @@ final class LemuroidPad {
 
 	LemuroidPad(VirtualKeyboard vk) {
 		this.vk = vk;
+		this.centerHoldRunnable = () -> {
+			if (centerPressed && !centerSecondaryTriggered) {
+				centerSecondaryTriggered = true;
+				this.vk.vibrateKey();
+				this.vk.dispatchKeyUp(VirtualKeyboard.KEY_FIRE);
+				this.vk.dispatchKeyDown(VirtualKeyboard.KEY_STAR);
+				this.vk.invalidateOverlay();
+			}
+		};
 		for (int i = 0; i < pillRects.length; i++) pillRects[i] = new RectF();
 		for (int i = 0; i < numCellRects.length; i++) numCellRects[i] = new RectF();
 
