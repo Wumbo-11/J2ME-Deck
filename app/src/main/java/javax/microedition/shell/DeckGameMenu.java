@@ -77,7 +77,7 @@ final class DeckGameMenu {
 		TextView title = new TextView(activity);
 		title.setText(activity.getAppName() != null ? activity.getAppName() : "Game Menu");
 		title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-		title.setFakeBoldText(true);
+		title.setTypeface(null, android.graphics.Typeface.BOLD);
 		title.setTextColor(textPrimary);
 		title.setSingleLine(true);
 		header.addView(title);

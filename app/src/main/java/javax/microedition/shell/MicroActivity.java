@@ -323,10 +323,6 @@ public class MicroActivity extends AppCompatActivity {
 		return current;
 	}
 
-	public String getAppName() {
-		return appName;
-	}
-
 	public void takeScreenshotFromPad() {
 		takeScreenshot();
 	}
@@ -394,38 +390,42 @@ public class MicroActivity extends AppCompatActivity {
 		startActivity(restart);
 	}
 
+	private void showDeckToast(String msg) {
+		runOnUiThread(() -> android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show());
+	}
+
 	public void quickSaveData() {
 		String dataDirPath = AppClassLoader.getDataDir();
 		if (dataDirPath == null) {
-			toast("No save directory");
+			showDeckToast("No save directory");
 			return;
 		}
 		File src = new File(dataDirPath);
 		File dst = new File(dataDirPath + "_deck_slot1");
 		if (copyDir(src, dst)) {
-			toast("Progress saved!");
+			showDeckToast("Progress saved!");
 		} else {
-			toast("Nothing to save yet");
+			showDeckToast("Nothing to save yet");
 		}
 	}
 
 	public void quickLoadData() {
 		String dataDirPath = AppClassLoader.getDataDir();
 		if (dataDirPath == null) {
-			toast("No save directory");
+			showDeckToast("No save directory");
 			return;
 		}
 		File src = new File(dataDirPath + "_deck_slot1");
 		if (!src.exists()) {
-			toast("No saved progress found");
+			showDeckToast("No saved progress found");
 			return;
 		}
 		File dst = new File(dataDirPath);
 		if (copyDir(src, dst)) {
-			toast("Progress loaded! Restarting...");
+			showDeckToast("Progress loaded! Restarting...");
 			restartMidlet();
 		} else {
-			toast("Failed to load progress");
+			showDeckToast("Failed to load progress");
 		}
 	}
 
