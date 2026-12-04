@@ -93,6 +93,18 @@ final class DeckZoomDialog {
 		addBtn(activity, row1, "Rotate", activity::toggleDeckOrientation);
 		root.addView(row1);
 
+		// Resolution presets row
+		TextView lblRes = makeLabel(activity, "Game Resolution Preset:");
+		root.addView(lblRes);
+		LinearLayout rowRes = new LinearLayout(activity);
+		rowRes.setOrientation(LinearLayout.HORIZONTAL);
+		rowRes.setPadding(0, dp(activity, 4), 0, 0);
+		addBtn(activity, rowRes, "240×320", () -> canvas.applyResolutionPreset(240, 320, false));
+		addBtn(activity, rowRes, "240×400", () -> canvas.applyResolutionPreset(240, 400, false));
+		addBtn(activity, rowRes, "360×640", () -> canvas.applyResolutionPreset(360, 640, false));
+		addBtn(activity, rowRes, "480×800", () -> canvas.applyResolutionPreset(480, 800, false));
+		root.addView(rowRes);
+
 		// Quick action buttons row 2
 		LinearLayout row2 = new LinearLayout(activity);
 		row2.setOrientation(LinearLayout.HORIZONTAL);

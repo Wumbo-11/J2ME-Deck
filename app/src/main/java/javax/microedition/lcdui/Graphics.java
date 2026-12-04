@@ -63,6 +63,10 @@ public class Graphics implements
 	private final Rect clip = new Rect();
 	private final Rect rect = new Rect();
 	private final RectF rectF = new RectF();
+
+	boolean trackBounds;
+	int detectedWidth;
+	int detectedHeight;
 	private final Path path = new Path();
 
 	private final DashPathEffect dashPathEffect = new DashPathEffect(new float[]{5, 5}, 0);
@@ -91,6 +95,25 @@ public class Graphics implements
 		canvas.getClipBounds(this.clip);
 		translateX = 0;
 		translateY = 0;
+		detectedWidth = 0;
+		detectedHeight = 0;
+	}
+
+	private void recordDrawBounds(int x, int y, int w, int h) {
+		if (!trackBounds) return;
+		int tx = x + translateX;
+		int ty = y + translateY;
+		if (tx <= 4 && ty <= 4 && w >= 240 && h >= 240 && w <= 800 && h <= 800) {
+			if ((w == 320 && h == 240)
+					|| (w == 240 && h == 400) || (w == 400 && h == 240)
+					|| (w == 360 && h == 640) || (w == 640 && h == 360)
+					|| (w == 480 && h == 800) || (w == 800 && h == 480)) {
+				if (w > detectedWidth || h > detectedHeight) {
+					detectedWidth = w;
+					detectedHeight = h;
+				}
+			}
+		}
 	}
 
 	public Canvas getCanvas() {
@@ -271,6 +294,7 @@ public class Graphics implements
 
 	public void fillRect(int x, int y, int width, int height) {
 		if (width <= 0 || height <= 0) return;
+		recordDrawBounds(x, y, width, height);
 		canvas.drawRect(x, y, x + width, y + height, fillPaint);
 	}
 
@@ -363,6 +387,7 @@ public class Graphics implements
 			ly = y;
 		}
 
+		recordDrawBounds((int) lx, (int) ly, image.getWidth(), image.getHeight());
 		canvas.drawBitmap(image.getBitmap(), lx, ly, null);
 	}
 

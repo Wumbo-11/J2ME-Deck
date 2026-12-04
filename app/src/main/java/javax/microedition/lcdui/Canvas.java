@@ -281,6 +281,19 @@ public abstract class Canvas extends Displayable {
 		repaintInternal();
 	}
 
+	public void applyResolutionPreset(int newW, int newH, boolean saveProfile) {
+		if (newW <= 0 || newH <= 0) return;
+		settings.screenWidth = newW;
+		settings.screenHeight = newH;
+		Displayable.setVirtualSize(newW, newH);
+		updateSize();
+		Display.postEvent(CanvasEvent.getInstance(this, CanvasEvent.SIZE_CHANGED, width, height));
+		repaintInternal();
+		if (saveProfile) {
+			ru.playsoftware.j2meloader.config.ProfilesManager.saveConfig(settings);
+		}
+	}
+
 	public void swapScreenDimensions() {
 		int w = settings.screenWidth;
 		int h = settings.screenHeight;
@@ -972,10 +985,20 @@ public abstract class Canvas extends Displayable {
 			}
 			Graphics g = offscreen.getSingleGraphics();
 			g.reset(l, t, r, b);
+			g.trackBounds = (settings.screenWidth == 240 && settings.screenHeight == 320);
 			try {
 				paint(g);
 			} catch (Throwable e) {
 				Log.e(TAG, "Error in paint()", e);
+			}
+			if (g.trackBounds && (g.detectedWidth > width || g.detectedHeight > height)) {
+				final int dw = g.detectedWidth;
+				final int dh = g.detectedHeight;
+				g.trackBounds = false;
+				View v = innerView;
+				if (v != null) {
+					v.post(() -> applyResolutionPreset(dw, dh, true));
+				}
 			}
 			synchronized (bufferLock) {
 				offscreen.copyTo(offscreenCopy);
