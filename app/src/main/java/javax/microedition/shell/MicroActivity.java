@@ -478,6 +478,11 @@ public class MicroActivity extends AppCompatActivity {
 			if (w == DialogInterface.BUTTON_NEUTRAL) {
 				Config.openSettings(this, appName, appPath);
 			}
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+				finishAndRemoveTask();
+			} else {
+				finish();
+			}
 			MidletThread.destroyApp();
 		};
 		alertBuilder.setTitle(R.string.CONFIRMATION_REQUIRED)

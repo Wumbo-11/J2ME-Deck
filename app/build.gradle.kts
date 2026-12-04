@@ -59,6 +59,10 @@ android {
             isJniDebuggable = true
             multiDexEnabled = true
             multiDexKeepProguard = file("multidex-config.pro")
+            if (file("debug.keystore").exists()) {
+                signingConfig = signingConfigs.getByName("debug")
+                signingConfigs.getByName("debug").storeFile = file("debug.keystore")
+            }
         }
     }
 
