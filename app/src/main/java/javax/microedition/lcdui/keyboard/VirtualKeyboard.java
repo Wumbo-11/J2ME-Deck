@@ -815,6 +815,15 @@ public class VirtualKeyboard implements Overlay, Runnable {
 		return layoutVariant == TYPE_LEMUROID;
 	}
 
+	public boolean isLemuroidEditMode() {
+		return lemuroidPad.isEditMode();
+	}
+
+	public void setLemuroidEditMode(boolean edit) {
+		lemuroidPad.setEditMode(edit);
+		invalidateOverlay();
+	}
+
 	private boolean isPortrait() {
 		if (screen != null && screen.width() > 0 && screen.height() > 0) {
 			return screen.width() <= screen.height();

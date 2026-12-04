@@ -105,6 +105,9 @@ public class MicroActivity extends AppCompatActivity {
 	private int menuKey;
 	private String appPath;
 	private ActivityMicroBinding binding;
+	private boolean deckMuted;
+	private boolean fastForward;
+	private boolean orientationLocked;
 
 	@Override
 	public void onCreate(Bundle savedInstanceState) {
@@ -320,6 +323,10 @@ public class MicroActivity extends AppCompatActivity {
 		return current;
 	}
 
+	public String getAppName() {
+		return appName;
+	}
+
 	public void takeScreenshotFromPad() {
 		takeScreenshot();
 	}
@@ -332,6 +339,117 @@ public class MicroActivity extends AppCompatActivity {
 		if (current instanceof Canvas) {
 			((Canvas) current).toggleWideScaleMode();
 		}
+	}
+
+	public boolean isDeckMuted() {
+		return deckMuted;
+	}
+
+	public void setDeckMuted(boolean muted) {
+		this.deckMuted = muted;
+		AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+		if (am != null) {
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+				am.adjustStreamVolume(AudioManager.STREAM_MUSIC,
+						muted ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE, 0);
+			} else {
+				//noinspection deprecation
+				am.setStreamMute(AudioManager.STREAM_MUSIC, muted);
+			}
+		}
+	}
+
+	public boolean isFastForward() {
+		return fastForward;
+	}
+
+	public void setFastForward(boolean enabled) {
+		this.fastForward = enabled;
+		Canvas.setLimitFps(enabled ? 120 : -1);
+	}
+
+	public boolean isOrientationLocked() {
+		return orientationLocked;
+	}
+
+	public void setDeckOrientationLocked(boolean locked) {
+		this.orientationLocked = locked;
+		if (locked) {
+			lockOrientation();
+		} else {
+			VirtualKeyboard vk = ContextHolder.getVk();
+			int orientation = vk != null && vk.isPhone() && !vk.isLemuroid() ? ORIENTATION_PORTRAIT : microLoader.getOrientation();
+			setOrientation(orientation);
+		}
+	}
+
+	public void openMidletSettings() {
+		Config.openSettings(this, appName, appPath);
+	}
+
+	public void restartMidlet() {
+		Intent restart = new Intent(getIntent());
+		restart.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+		finish();
+		startActivity(restart);
+	}
+
+	public void quickSaveData() {
+		String dataDirPath = AppClassLoader.getDataDir();
+		if (dataDirPath == null) {
+			toast("No save directory");
+			return;
+		}
+		File src = new File(dataDirPath);
+		File dst = new File(dataDirPath + "_deck_slot1");
+		if (copyDir(src, dst)) {
+			toast("Progress saved!");
+		} else {
+			toast("Nothing to save yet");
+		}
+	}
+
+	public void quickLoadData() {
+		String dataDirPath = AppClassLoader.getDataDir();
+		if (dataDirPath == null) {
+			toast("No save directory");
+			return;
+		}
+		File src = new File(dataDirPath + "_deck_slot1");
+		if (!src.exists()) {
+			toast("No saved progress found");
+			return;
+		}
+		File dst = new File(dataDirPath);
+		if (copyDir(src, dst)) {
+			toast("Progress loaded! Restarting...");
+			restartMidlet();
+		} else {
+			toast("Failed to load progress");
+		}
+	}
+
+	private boolean copyDir(File src, File dst) {
+		if (!src.exists() || !src.isDirectory()) return false;
+		File[] files = src.listFiles();
+		if (files == null || files.length == 0) return false;
+		if (!dst.exists() && !dst.mkdirs()) return false;
+		byte[] buf = new byte[4096];
+		boolean any = false;
+		for (File f : files) {
+			if (f.isDirectory()) {
+				if (copyDir(f, new File(dst, f.getName()))) any = true;
+			} else {
+				try (java.io.FileInputStream in = new java.io.FileInputStream(f);
+					 java.io.FileOutputStream out = new java.io.FileOutputStream(new File(dst, f.getName()))) {
+					int n;
+					while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+					any = true;
+				} catch (java.io.IOException ignored) {
+				}
+			}
+		}
+		return any;
 	}
 
 	public boolean isVisible() {
@@ -375,6 +493,11 @@ public class MicroActivity extends AppCompatActivity {
 
 	@Override
 	public void openOptionsMenu() {
+		VirtualKeyboard vk = ContextHolder.getVk();
+		if (vk != null && vk.isLemuroid()) {
+			DeckGameMenu.show(this);
+			return;
+		}
 		if (!actionBarEnabled &&
 				Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT && current instanceof Canvas) {
 			showSystemUI();
