@@ -1,58 +1,50 @@
-[![GitHub release (latest by date)](https://img.shields.io/github/v/release/woesss/JL-Mod?style=plastic)](https://github.com/woesss/JL-Mod/releases/latest)
-[![donate](https://img.shields.io/badge/donate-PayPal-%234D8A99?style=plastic)](https://www.paypal.me/j2meforever)  
+# J2ME-Deck
 
-\[ [RU](README_RU.md) | EN \]  
+A modern, console-deck J2ME (`.jar`) emulator fork for Android (Android 4.0 – 16+), built on top of **JL-Mod** and **J2ME-Loader**.
 
-Unofficial fork of ["J2ME-Loader" (A J2ME emulator for Android)](https://github.com/nikita36078/J2ME-Loader) 
+[![Release](https://img.shields.io/github/v/release/Wumbo-11/J2ME-Deck?style=for-the-badge&color=5C8AFF)](https://github.com/Wumbo-11/J2ME-Deck/releases/latest)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg?style=for-the-badge)](LICENSE)
+[![Ko-fi](https://img.shields.io/badge/Support_on-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/wumbodumbo)
 
-<img src="screenshots/screen01.png" width="240"> <img src="screenshots/screen02.png" width="240"> <img src="screenshots/screen03.png" width="240">
+---
 
-### **!!!Attention!!!**
-**Some settings have been changed in the mod. J2ME Loader may not work correctly with games, templates and settings installed or configured by the mod and vice versa. In order not to have to reinstall-reconfigure, it is better to make a backup, copy or not specify the same working directory for the mod and J2ME Loader.**
+## Features
 
-#### **Using shaders (image post-processing filters)**
+- **Dynamic Console-Deck Controller**
+  - **Portrait:** Game screen pinned cleanly at the top; solid matte console deck at the bottom with an 8-way D-Pad, **A** (`Fire/OK`), **B** (`Back`), **Select**, and **Start**.
+  - **Landscape:** Centered full-height game screen with semi-transparent controls on the left and right margins.
+  - **Zero-Lag Multi-Touch:** Raw `MotionEvent` tracking with smooth thumb-sliding across the D-Pad and pre-allocated vector rendering (no GC stutters).
+- **True Edge-to-Edge Immersive Mode**
+  - Automatically hides the status bar, navigation bar, and top toolbar during gameplay, extending cleanly into display cutouts/notches on pure `#000000` OLED black.
+- **Quick Utility Pill Bar**
+  - `☰` Emulator Menu · `📷` Screenshot · `#` Pop-up `0-9 * #` Numpad (tap outside to dismiss) · `☀/🌙` Instant Dark/Light Theme · `⛶` Screen Fit / Wide Stretch toggle.
+- **Built-in Offline HD Shaders (OpenGL ES 2.0+)**
+  - **Sharp Pixel HD:** Crisp sub-pixel nearest scaling without blur.
+  - **xBR-Lite HD:** Lightweight 1-pass diagonal edge smoothing for 2D pixel art.
+- **Modern Material Launcher**
+  - Clean light/dark theme palette with a one-tap Moon/Sun theme toggle in the top bar.
 
-  Supports the same shader format as [PPSSPP](https://www.ppsspp.org)
-  To use, you need to put them in the `shaders` folder in the working directory of the emulator,
-  then in the game profile, select the graphics output mode: "Hardware (OpenGL ES)" and select the desired shader.
-  Some shaders have settings - when you select one, an icon will appear next to the name, when you click on it, a window with settings will open
-  A small collection of compatible shaders can be found in this repository: https://github.com/woesss/ppsspp_shaders
+---
 
-#### **Using sound banks for midi playback (DLS, SF2)**
+## Download
 
-  Soundbank files (DLS, SF2) should be placed in the `soundbanks` folder in the working directory of the emulator.
-  Next, in the game profile settings in the `Audio` section, select the desired one.
-  SF2 support is still in beta mode - only standard midi files are supported.
-  Not all banks are supported by the synthesizers used (Sonivox, TinySoundFont).
-  If the bank or audio file is not supported, playback will automatically switch to a standard player with a standard bank.
+Grab the latest APK directly from [**GitHub Releases**](https://github.com/Wumbo-11/J2ME-Deck/releases/latest):
+- **`JL-Mod_0.87.1-arm64-v8a.apk`** — Recommended for modern 64-bit Android phones (smaller size).
+- **`JL-Mod_0.87.1-universal.apk`** — Works on all Android devices (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`).
 
-#### **Background image (skin)**
+> **Note:** J2ME-Deck is an emulator only and does **not** include any copyrighted game `.jar` files.
 
-  The image file in any format supported by Android must be placed in the `skins` folder in the emulator's working folder.  
-  Next, in the game profile settings, select it.  
-  The position and size of the virtual screen can be adjusted using the scale and padding settings.  
-  You can also set the screen in the image: a rectangular area filled with transparent black (`#00000000`).  
-  The emulator will automatically place the game screen in this area.  
-  The reaction to the skin buttons can be made by overlaying the virtual keyboard buttons, and the keyboard itself can be made completely transparent.  
+---
 
-#### **Mascot Capsule v3 support**
-  In some games (seen in "Medal of Honor") the 3D scene may not be displayed due to the overlap with the 2D background.
-  Try adding the following line to the "System Properties" field:
-  **micro3d.v3.render.no-mix2D3D: true**
-  If it doesn't help, please report this game in [bug-report](https://github.com/woesss/JL-Mod/issues/new?assignees=&labels=bug&template=issue-template.md&title=) or in another way.
+## Support
 
-  Another one property turns on the texture filter (built into OpenGL), but this can generate distortion in the form of extra texels being captured at the edges of polygons:
-  **micro3d.v3.texture.filter: true**
-   without this setting, the quality of the textures is as close to the original as possible and looks more vintage.
+If you enjoy **J2ME-Deck** and want to support future updates, you can leave a voluntary tip on Ko-fi:
 
-#### **Porting**
-  Added the ability to build an Android application from the source code of a J2ME application using the code of this project  
-  Read more in the [Wiki](https://github.com/woesss/JL-Mod/wiki/Porting-midlet-instruction)
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/wumbodumbo)
 
-[Download APK](https://github.com/woesss/JL-Mod/releases/latest)
+---
 
-#### **External links**  
-Emulation General Wiki:  
-[JL-Mod](http://emulation.gametechwiki.com/index.php/JL-Mod)  
-[Mascot Capsule 3D](http://emulation.gametechwiki.com/index.php/Mascot_Capsule_3D)  
-[Mascot Capsule 3D compatibility list](https://emulation.gametechwiki.com/index.php/Mascot_Capsule_3D_compatibility_list)  
+## Credits & License
+
+- Upstream J2ME engine & shader pipeline: [**woesss/JL-Mod**](https://github.com/woesss/JL-Mod) & [**nikita36078/J2ME-Loader**](https://github.com/nikita36078/J2ME-Loader).
+- Licensed under the [**Apache License 2.0**](LICENSE).
