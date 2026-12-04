@@ -289,6 +289,12 @@ public class AppsListFragment extends Fragment implements MenuProvider, AppsList
 		if (type == AppsListAdapter.LAYOUT_TYPE_LIST) {
 			menu.findItem(R.id.action_view).setIcon(R.drawable.ic_action_apps_view_grid);
 		}
+		MenuItem themeItem = menu.findItem(R.id.action_theme_toggle);
+		if (themeItem != null) {
+			int nightMode = getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+			boolean isDark = nightMode == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+			themeItem.setIcon(isDark ? R.drawable.ic_action_theme_light : R.drawable.ic_action_theme_dark);
+		}
 	}
 
 	@SuppressLint("NotifyDataSetChanged")
@@ -320,6 +326,10 @@ public class AppsListFragment extends Fragment implements MenuProvider, AppsList
 			}
 		} else if (itemId == R.id.action_exit_app) {
 			activity.finish();
+		} else if (itemId == R.id.action_theme_toggle) {
+			int nightMode = getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+			boolean isDark = nightMode == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+			preferences.edit().putString(ru.playsoftware.j2meloader.util.Constants.PREF_THEME, isDark ? "light" : "dark").apply();
 		} else if (itemId == R.id.action_sort) {
 			showSortDialog();
 		} else if (itemId == R.id.action_view) {

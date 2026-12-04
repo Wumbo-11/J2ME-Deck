@@ -492,7 +492,7 @@ public class VirtualKeyboard implements Overlay, Runnable {
 
 	public float getPhoneKeyboardHeight(float w, float h) {
 		if (layoutVariant == TYPE_LEMUROID) {
-			return Math.min(h * 0.44f, w * 1.02f);
+			return Math.min(h * 0.37f, w * 0.88f);
 		}
 		return PHONE_KEY_ROWS * getKeySize(w, h) * PHONE_KEY_SCALE_Y;
 	}

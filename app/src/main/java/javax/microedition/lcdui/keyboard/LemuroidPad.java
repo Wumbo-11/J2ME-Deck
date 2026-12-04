@@ -10,18 +10,26 @@
 
 package javax.microedition.lcdui.keyboard;
 
+import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.util.SparseIntArray;
 
+import androidx.preference.PreferenceManager;
+
 import javax.microedition.lcdui.graphics.CanvasWrapper;
+import javax.microedition.shell.MicroActivity;
+import javax.microedition.util.ContextHolder;
+
+import ru.playsoftware.j2meloader.util.Constants;
 
 /**
  * Lightweight, zero-lag Lemuroid-style virtual gamepad for J2ME games.
  * <ul>
- *   <li>Portrait: solid matte deck below the game screen (D-Pad, A/B, Start/Select, # numpad toggle).</li>
+ *   <li>Portrait: solid matte deck below the game screen (D-Pad, A/B, Start/Select, utility pill bar).</li>
  *   <li>Landscape: semi-transparent controls on left &amp; right margins around the centered game screen.</li>
  * </ul>
  * Pre-allocates all Paint/Path/RectF objects so paint() and touch handling produce zero GC pressure.
@@ -33,7 +41,11 @@ final class LemuroidPad {
 	private static final int BTN_B = 102;
 	private static final int BTN_SELECT = 103;
 	private static final int BTN_START = 104;
-	private static final int BTN_NUMPAD_TOGGLE = 105;
+	private static final int BTN_PILL_MENU = 105;
+	private static final int BTN_PILL_SHOT = 106;
+	private static final int BTN_PILL_NUM = 107;
+	private static final int BTN_PILL_THEME = 108;
+	private static final int BTN_PILL_WIDE = 109;
 	private static final int BTN_NUM_BASE = 200; // 200..211 -> 1..9, *, 0, #
 
 	private static final int[] NUMPAD_KEY_INDICES = {
@@ -53,23 +65,23 @@ final class LemuroidPad {
 	private float screenH;
 	private boolean portrait;
 	private final RectF deckRect = new RectF();
-	private final RectF dpadBounds = new RectF();
 	private float dpadCx, dpadCy, dpadRadius;
 	private float btnACx, btnACy, btnBCx, btnBCy, actionRadius;
 	private final RectF selectRect = new RectF();
 	private final RectF startRect = new RectF();
-	private final RectF numToggleRect = new RectF();
+	private final RectF[] pillRects = new RectF[5]; // Menu, Shot, #, Theme, Wide
 	private final RectF numpadPopupRect = new RectF();
 	private final RectF[] numCellRects = new RectF[12];
 
-	// Active touch tracking (pointerId -> buttonId)
+	// Active touch tracking
 	private final SparseIntArray pointerToBtn = new SparseIntArray(8);
-	// Active D-pad cardinal state (bitmask: 1=UP, 2=RIGHT, 4=DOWN, 8=LEFT)
-	private int dpadMask = 0;
+	private int dpadMask = 0; // 1=UP, 2=RIGHT, 4=DOWN, 8=LEFT
 	private int dpadPointer = -1;
 	private boolean aPressed, bPressed, selectPressed, startPressed;
+	private int activePill = -1;
 	private int activeNumIndex = -1;
 	private boolean numpadOpen = false;
+	private Boolean darkOverride = null;
 
 	// Pre-allocated drawing objects
 	private final Paint deckPaint = new Paint();
@@ -81,21 +93,21 @@ final class LemuroidPad {
 	private final Paint btnStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final Paint smallTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+	private final Paint arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 	private final Path dpadPath = new Path();
-	private final Path dirHighlightPath = new Path();
 
 	LemuroidPad(VirtualKeyboard vk) {
 		this.vk = vk;
+		for (int i = 0; i < pillRects.length; i++) {
+			pillRects[i] = new RectF();
+		}
 		for (int i = 0; i < numCellRects.length; i++) {
 			numCellRects[i] = new RectF();
 		}
 
 		deckPaint.setStyle(Paint.Style.FILL);
-		deckPaint.setColor(0xFF16161A);
-
 		borderPaint.setStyle(Paint.Style.STROKE);
 		borderPaint.setStrokeWidth(2f);
-		borderPaint.setColor(0xFF2B2B34);
 
 		dpadFillPaint.setStyle(Paint.Style.FILL);
 		dpadStrokePaint.setStyle(Paint.Style.STROKE);
@@ -109,6 +121,16 @@ final class LemuroidPad {
 
 		smallTextPaint.setTextAlign(Paint.Align.CENTER);
 		smallTextPaint.setFakeBoldText(true);
+
+		arrowPaint.setTextAlign(Paint.Align.CENTER);
+	}
+
+	private boolean isDarkTheme() {
+		if (darkOverride != null) return darkOverride;
+		MicroActivity act = ContextHolder.getActivity();
+		if (act == null) return true;
+		int night = act.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+		return night != Configuration.UI_MODE_NIGHT_NO;
 	}
 
 	void resize(float w, float h, float deckHeight) {
@@ -120,64 +142,81 @@ final class LemuroidPad {
 			float top = h - deckHeight;
 			deckRect.set(0, top, w, h);
 
-			float padH = deckHeight;
-			dpadRadius = Math.min(w * 0.19f, padH * 0.34f);
+			// Top utility pill row: [☰] [📷] [#] [☀/🌙] [⛶]
+			float pillW = Math.min(w * 0.145f, 118f);
+			float pillH = Math.min(deckHeight * 0.115f, 52f);
+			float pillGap = Math.min(w * 0.025f, 18f);
+			float rowW = pillW * 5 + pillGap * 4;
+			float rowStartX = (w - rowW) * 0.5f;
+			float rowY = top + Math.max(12f, deckHeight * 0.045f);
+			for (int i = 0; i < 5; i++) {
+				float l = rowStartX + i * (pillW + pillGap);
+				pillRects[i].set(l, rowY, l + pillW, rowY + pillH);
+			}
+
+			float controlsTop = rowY + pillH + 6f;
+			float controlsH = h - controlsTop;
+
+			dpadRadius = Math.min(w * 0.185f, controlsH * 0.37f);
 			dpadCx = w * 0.24f;
-			dpadCy = top + padH * 0.48f;
+			dpadCy = controlsTop + controlsH * 0.45f;
 
-			actionRadius = Math.min(w * 0.095f, padH * 0.175f);
-			// Ergonomic Lemuroid diagonal placement for B (left-lower) and A (right-upper)
-			btnBCx = w * 0.67f;
-			btnBCy = top + padH * 0.56f;
+			actionRadius = Math.min(w * 0.095f, controlsH * 0.19f);
+			btnBCx = w * 0.66f;
+			btnBCy = controlsTop + controlsH * 0.54f;
 			btnACx = w * 0.85f;
-			btnACy = top + padH * 0.40f;
+			btnACy = controlsTop + controlsH * 0.36f;
 
-			float pillW = Math.min(w * 0.16f, 150f);
-			float pillH = Math.min(padH * 0.11f, 54f);
-			float pillY = h - pillH - Math.max(16f, padH * 0.08f);
-			float gap = w * 0.04f;
-			selectRect.set(w * 0.5f - gap * 0.5f - pillW, pillY, w * 0.5f - gap * 0.5f, pillY + pillH);
-			startRect.set(w * 0.5f + gap * 0.5f, pillY, w * 0.5f + gap * 0.5f + pillW, pillY + pillH);
+			float ssW = Math.min(w * 0.17f, 152f);
+			float ssH = Math.min(controlsH * 0.14f, 50f);
+			float ssY = h - ssH - Math.max(14f, controlsH * 0.06f);
+			float ssGap = w * 0.04f;
+			selectRect.set(w * 0.5f - ssGap * 0.5f - ssW, ssY, w * 0.5f - ssGap * 0.5f, ssY + ssH);
+			startRect.set(w * 0.5f + ssGap * 0.5f, ssY, w * 0.5f + ssGap * 0.5f + ssW, ssY + ssH);
 
-			float toggleSize = Math.min(w * 0.10f, 88f);
-			numToggleRect.set(w * 0.5f - toggleSize * 0.5f, top + Math.max(12f, padH * 0.05f),
-					w * 0.5f + toggleSize * 0.5f, top + Math.max(12f, padH * 0.05f) + toggleSize * 0.68f);
-
-			layoutNumpadPopup(w * 0.5f - w * 0.34f, top + 10f, w * 0.68f, padH * 0.72f);
+			float popW = Math.min(w * 0.72f, 640f);
+			float popH = Math.min(deckHeight * 0.72f, 560f);
+			layoutNumpadPopup((w - popW) * 0.5f, rowY + pillH + 10f, popW, popH);
 		} else {
 			deckRect.setEmpty();
 			float minDim = Math.min(w, h);
 			dpadRadius = minDim * 0.21f;
-			dpadCx = Math.max(dpadRadius + 24f, w * 0.13f);
+			dpadCx = Math.max(dpadRadius + 24f, w * 0.12f);
 			dpadCy = h * 0.52f;
 
 			actionRadius = minDim * 0.105f;
 			btnACx = w - Math.max(actionRadius + 24f, w * 0.085f);
-			btnACy = h * 0.44f;
+			btnACy = h * 0.45f;
 			btnBCx = btnACx - actionRadius * 2.05f;
-			btnBCy = h * 0.60f;
+			btnBCy = h * 0.62f;
 
-			float pillW = Math.min(w * 0.10f, 140f);
-			float pillH = Math.min(h * 0.085f, 48f);
-			float pillY = h - pillH - 20f;
-			selectRect.set(dpadCx - pillW * 0.5f, pillY, dpadCx + pillW * 0.5f, pillY + pillH);
-			startRect.set((btnACx + btnBCx) * 0.5f - pillW * 0.5f, pillY,
-					(btnACx + btnBCx) * 0.5f + pillW * 0.5f, pillY + pillH);
+			float ssW = Math.min(w * 0.10f, 136f);
+			float ssH = Math.min(h * 0.085f, 46f);
+			float ssY = h - ssH - 18f;
+			selectRect.set(dpadCx - ssW * 0.5f, ssY, dpadCx + ssW * 0.5f, ssY + ssH);
+			startRect.set((btnACx + btnBCx) * 0.5f - ssW * 0.5f, ssY,
+					(btnACx + btnBCx) * 0.5f + ssW * 0.5f, ssY + ssH);
 
-			float toggleW = Math.min(w * 0.075f, 84f);
-			float toggleH = toggleW * 0.65f;
-			numToggleRect.set(w - toggleW - 18f, 18f, w - 18f, 18f + toggleH);
+			// Top-right compact pill bar in Landscape
+			float pillW = Math.min(w * 0.055f, 82f);
+			float pillH = Math.min(h * 0.085f, 46f);
+			float pillGap = 10f;
+			float rowStartX = w - (pillW * 5 + pillGap * 4) - 16f;
+			float rowY = 16f;
+			for (int i = 0; i < 5; i++) {
+				float l = rowStartX + i * (pillW + pillGap);
+				pillRects[i].set(l, rowY, l + pillW, rowY + pillH);
+			}
 
 			float popW = Math.min(w * 0.36f, 420f);
 			float popH = Math.min(h * 0.64f, 420f);
 			layoutNumpadPopup((w - popW) * 0.5f, (h - popH) * 0.5f, popW, popH);
 		}
 
-		dpadBounds.set(dpadCx - dpadRadius, dpadCy - dpadRadius, dpadCx + dpadRadius, dpadCy + dpadRadius);
 		buildDpadPath();
-
 		textPaint.setTextSize(actionRadius * 0.78f);
-		smallTextPaint.setTextSize(Math.max(20f, selectRect.height() * 0.42f));
+		smallTextPaint.setTextSize(Math.max(20f, pillRects[0].height() * 0.44f));
+		arrowPaint.setTextSize(Math.max(18f, dpadRadius * 0.22f));
 		dpadStrokePaint.setStrokeWidth(Math.max(2f, dpadRadius * 0.025f));
 		btnStrokePaint.setStrokeWidth(Math.max(2f, actionRadius * 0.05f));
 	}
@@ -219,122 +258,175 @@ final class LemuroidPad {
 		Canvas canvas = g.getCanvas();
 		if (canvas == null) return;
 
-		int alpha = portrait ? 255 : Math.max(96, userAlpha);
+		boolean dark = isDarkTheme();
+		int alpha = portrait ? 255 : Math.max(115, userAlpha);
+
+		int deckBg = dark ? 0xFF141418 : 0xFFECEEF4;
+		int borderRgb = dark ? 0x2B2B36 : 0xD0D5E2;
+		int padRgb = dark ? 0x24242E : 0xFFFFFF;
+		int padStrokeRgb = dark ? 0x454556 : 0xC8CEE0;
+		int textRgb = dark ? 0xF2F3F8 : 0x1A1C24;
+		int mutedTextRgb = dark ? 0xD2D5E2 : 0x2C3040;
+		int accentRgb = 0x5C8AFF;
 
 		if (portrait) {
+			deckPaint.setColor(deckBg);
+			borderPaint.setColor(0xFF000000 | borderRgb);
 			canvas.drawRect(deckRect, deckPaint);
 			canvas.drawLine(0, deckRect.top, screenW, deckRect.top, borderPaint);
 		}
 
-		// D-Pad
-		dpadFillPaint.setColor((alpha << 24) | 0x26262E);
-		dpadStrokePaint.setColor((alpha << 24) | 0x454554);
+		// D-Pad base
+		dpadFillPaint.setColor((alpha << 24) | padRgb);
+		dpadStrokePaint.setColor((alpha << 24) | padStrokeRgb);
 		canvas.drawPath(dpadPath, dpadFillPaint);
 		canvas.drawPath(dpadPath, dpadStrokePaint);
-		drawDpadHighlights(canvas, alpha);
+		drawDpadHighlightsAndArrows(canvas, alpha, accentRgb, mutedTextRgb);
 
-		// B Button (Right Softkey / Back)
-		drawCircleButton(canvas, btnBCx, btnBCy, actionRadius, "B", bPressed, alpha, 0xFF3A3A46, 0xFFE55353);
-		// A Button (Fire / OK)
-		drawCircleButton(canvas, btnACx, btnACy, actionRadius, "A", aPressed, alpha, 0xFF3A3A46, 0xFF4CAF50);
+		// B & A Buttons
+		drawCircleButton(canvas, btnBCx, btnBCy, actionRadius, "B", bPressed, alpha, padRgb, padStrokeRgb, 0xFFE55353, textRgb);
+		drawCircleButton(canvas, btnACx, btnACy, actionRadius, "A", aPressed, alpha, padRgb, padStrokeRgb, 0xFF4CAF50, textRgb);
 
-		// Select / Start / Numpad Toggle
-		drawPill(canvas, selectRect, "SELECT", selectPressed, alpha);
-		drawPill(canvas, startRect, "START", startPressed, alpha);
-		drawPill(canvas, numToggleRect, numpadOpen ? "✕" : "#", numpadOpen, alpha);
+		// Select & Start
+		drawPill(canvas, selectRect, "SELECT", selectPressed, alpha, padRgb, padStrokeRgb, accentRgb, mutedTextRgb);
+		drawPill(canvas, startRect, "START", startPressed, alpha, padRgb, padStrokeRgb, accentRgb, mutedTextRgb);
+
+		// Utility Pill Bar: [☰] [📷] [#] [☀/🌙] [⛶]
+		MicroActivity act = ContextHolder.getActivity();
+		boolean wide = act != null && act.isLemuroidWideMode();
+		drawPill(canvas, pillRects[0], "☰", activePill == 0, alpha, padRgb, padStrokeRgb, accentRgb, mutedTextRgb);
+		drawPill(canvas, pillRects[1], "📷", activePill == 1, alpha, padRgb, padStrokeRgb, accentRgb, mutedTextRgb);
+		drawPill(canvas, pillRects[2], numpadOpen ? "✕" : "#", numpadOpen || activePill == 2, alpha, padRgb, padStrokeRgb, accentRgb, mutedTextRgb);
+		drawPill(canvas, pillRects[3], dark ? "☀" : "🌙", activePill == 3, alpha, padRgb, padStrokeRgb, accentRgb, mutedTextRgb);
+		drawPill(canvas, pillRects[4], wide ? "◰" : "⛶", wide || activePill == 4, alpha, padRgb, padStrokeRgb, accentRgb, mutedTextRgb);
 
 		if (numpadOpen) {
-			drawNumpadPopup(canvas, alpha);
+			drawNumpadPopup(canvas, alpha, dark, padRgb, padStrokeRgb, accentRgb, textRgb);
 		}
 	}
 
-	private void drawDpadHighlights(Canvas canvas, int alpha) {
-		if (dpadMask == 0) return;
-		dpadHighlightPaint.setColor((alpha << 24) | 0x5C8AFF);
-		float arm = dpadRadius * 0.34f;
-		float r = dpadRadius * 0.94f;
+	private void drawDpadHighlightsAndArrows(Canvas canvas, int alpha, int accentRgb, int arrowRgb) {
+		float arm = dpadRadius * 0.36f;
+		float r = dpadRadius;
+		float pad = Math.max(3f, dpadRadius * 0.03f);
+		dpadHighlightPaint.setColor((alpha << 24) | accentRgb);
+
+		// Exact arm-aligned highlights (flush with dpadPath arms)
 		if ((dpadMask & 1) != 0) { // UP
-			canvas.drawRoundRect(dpadCx - arm, dpadCy - r, dpadCx + arm, dpadCy - arm * 0.6f, 8f, 8f, dpadHighlightPaint);
+			canvas.drawRoundRect(dpadCx - arm + pad, dpadCy - r + pad,
+					dpadCx + arm - pad, dpadCy - arm, 8f, 8f, dpadHighlightPaint);
 		}
 		if ((dpadMask & 2) != 0) { // RIGHT
-			canvas.drawRoundRect(dpadCx + arm * 0.6f, dpadCy - arm, dpadCx + r, dpadCy + arm, 8f, 8f, dpadHighlightPaint);
+			canvas.drawRoundRect(dpadCx + arm, dpadCy - arm + pad,
+					dpadCx + r - pad, dpadCy + arm - pad, 8f, 8f, dpadHighlightPaint);
 		}
 		if ((dpadMask & 4) != 0) { // DOWN
-			canvas.drawRoundRect(dpadCx - arm, dpadCy + arm * 0.6f, dpadCx + arm, dpadCy + r, 8f, 8f, dpadHighlightPaint);
+			canvas.drawRoundRect(dpadCx - arm + pad, dpadCy + arm,
+					dpadCx + arm - pad, dpadCy + r - pad, 8f, 8f, dpadHighlightPaint);
 		}
 		if ((dpadMask & 8) != 0) { // LEFT
-			canvas.drawRoundRect(dpadCx - r, dpadCy - arm, dpadCx - arm * 0.6f, dpadCy + arm, 8f, 8f, dpadHighlightPaint);
+			canvas.drawRoundRect(dpadCx - r + pad, dpadCy - arm + pad,
+					dpadCx - arm, dpadCy + arm - pad, 8f, 8f, dpadHighlightPaint);
 		}
+
+		// Crisp directional chevrons centered in each arm
+		float midOffset = (arm + r) * 0.5f;
+		float vShift = -(arrowPaint.descent() + arrowPaint.ascent()) * 0.5f;
+		arrowPaint.setColor((alpha << 24) | ((dpadMask & 1) != 0 ? 0xFFFFFF : arrowRgb));
+		canvas.drawText("▲", dpadCx, dpadCy - midOffset + vShift, arrowPaint);
+		arrowPaint.setColor((alpha << 24) | ((dpadMask & 4) != 0 ? 0xFFFFFF : arrowRgb));
+		canvas.drawText("▼", dpadCx, dpadCy + midOffset + vShift, arrowPaint);
+		arrowPaint.setColor((alpha << 24) | ((dpadMask & 8) != 0 ? 0xFFFFFF : arrowRgb));
+		canvas.drawText("◀", dpadCx - midOffset, dpadCy + vShift, arrowPaint);
+		arrowPaint.setColor((alpha << 24) | ((dpadMask & 2) != 0 ? 0xFFFFFF : arrowRgb));
+		canvas.drawText("▶", dpadCx + midOffset, dpadCy + vShift, arrowPaint);
 	}
 
 	private void drawCircleButton(Canvas canvas, float cx, float cy, float r, String label,
-								  boolean pressed, int alpha, int baseRgb, int activeArgb) {
-		int fill = pressed ? ((alpha << 24) | (activeArgb & 0x00FFFFFF)) : ((alpha << 24) | (baseRgb & 0x00FFFFFF));
+								  boolean pressed, int alpha, int baseRgb, int strokeRgb,
+								  int activeArgb, int textRgb) {
+		int fill = pressed ? ((alpha << 24) | (activeArgb & 0x00FFFFFF)) : ((alpha << 24) | baseRgb);
 		btnPaint.setColor(fill);
-		btnStrokePaint.setColor((alpha << 24) | 0x5C5C6E);
+		btnStrokePaint.setColor((alpha << 24) | strokeRgb);
 		canvas.drawCircle(cx, cy, r, btnPaint);
 		canvas.drawCircle(cx, cy, r, btnStrokePaint);
 
-		textPaint.setColor((alpha << 24) | 0xF0F0F5);
+		textPaint.setColor((alpha << 24) | (pressed ? 0xFFFFFF : textRgb));
 		float baseline = cy - (textPaint.descent() + textPaint.ascent()) * 0.5f;
 		canvas.drawText(label, cx, baseline, textPaint);
 	}
 
-	private void drawPill(Canvas canvas, RectF rect, String label, boolean pressed, int alpha) {
-		int fill = pressed ? ((alpha << 24) | 0x5C8AFF) : ((alpha << 24) | 0x26262E);
+	private void drawPill(Canvas canvas, RectF rect, String label, boolean pressed, int alpha,
+						  int baseRgb, int strokeRgb, int accentRgb, int textRgb) {
+		int fill = pressed ? ((alpha << 24) | accentRgb) : ((alpha << 24) | baseRgb);
 		btnPaint.setColor(fill);
-		btnStrokePaint.setColor((alpha << 24) | 0x454554);
+		btnStrokePaint.setColor((alpha << 24) | strokeRgb);
 		float radius = rect.height() * 0.5f;
 		canvas.drawRoundRect(rect, radius, radius, btnPaint);
 		canvas.drawRoundRect(rect, radius, radius, btnStrokePaint);
 
-		smallTextPaint.setColor((alpha << 24) | 0xD8D8E4);
+		smallTextPaint.setColor((alpha << 24) | (pressed ? 0xFFFFFF : textRgb));
 		float baseline = rect.centerY() - (smallTextPaint.descent() + smallTextPaint.ascent()) * 0.5f;
 		canvas.drawText(label, rect.centerX(), baseline, smallTextPaint);
 	}
 
-	private void drawNumpadPopup(Canvas canvas, int alpha) {
-		int popAlpha = Math.max(220, alpha);
-		btnPaint.setColor((popAlpha << 24) | 0x1E1E26);
-		btnStrokePaint.setColor((popAlpha << 24) | 0x505062);
-		canvas.drawRoundRect(numpadPopupRect, 18f, 18f, btnPaint);
-		canvas.drawRoundRect(numpadPopupRect, 18f, 18f, btnStrokePaint);
+	private void drawNumpadPopup(Canvas canvas, int alpha, boolean dark, int baseRgb, int strokeRgb,
+								 int accentRgb, int textRgb) {
+		int popAlpha = Math.max(230, alpha);
+		btnPaint.setColor((popAlpha << 24) | (dark ? 0x1B1B23 : 0xF5F6FA));
+		btnStrokePaint.setColor((popAlpha << 24) | strokeRgb);
+		canvas.drawRoundRect(numpadPopupRect, 20f, 20f, btnPaint);
+		canvas.drawRoundRect(numpadPopupRect, 20f, 20f, btnStrokePaint);
 
 		for (int i = 0; i < 12; i++) {
 			RectF cell = numCellRects[i];
 			boolean pressed = (i == activeNumIndex);
-			btnPaint.setColor((popAlpha << 24) | (pressed ? 0x5C8AFF : 0x30303C));
-			canvas.drawRoundRect(cell, 12f, 12f, btnPaint);
-			smallTextPaint.setColor((popAlpha << 24) | 0xF5F5FA);
+			btnPaint.setColor((popAlpha << 24) | (pressed ? accentRgb : baseRgb));
+			canvas.drawRoundRect(cell, 14f, 14f, btnPaint);
+			canvas.drawRoundRect(cell, 14f, 14f, btnStrokePaint);
+			smallTextPaint.setColor((popAlpha << 24) | (pressed ? 0xFFFFFF : textRgb));
 			float baseline = cell.centerY() - (smallTextPaint.descent() + smallTextPaint.ascent()) * 0.5f;
 			canvas.drawText(NUMPAD_LABELS[i], cell.centerX(), baseline, smallTextPaint);
 		}
 	}
 
 	boolean pointerPressed(int pointer, float x, float y) {
-		if (numToggleRect.contains(x, y)) {
-			vk.vibrateKey();
-			numpadOpen = !numpadOpen;
-			pointerToBtn.put(pointer, BTN_NUMPAD_TOGGLE);
-			vk.invalidateOverlay();
-			return true;
-		}
-
-		if (numpadOpen && numpadPopupRect.contains(x, y)) {
-			for (int i = 0; i < 12; i++) {
-				if (numCellRects[i].contains(x, y)) {
-					vk.vibrateKey();
-					activeNumIndex = i;
-					pointerToBtn.put(pointer, BTN_NUM_BASE + i);
-					vk.dispatchKeyDown(NUMPAD_KEY_INDICES[i]);
-					vk.invalidateOverlay();
-					return true;
+		// 1. Utility pills
+		for (int i = 0; i < pillRects.length; i++) {
+			if (pillRects[i].contains(x, y)) {
+				vk.vibrateKey();
+				activePill = i;
+				pointerToBtn.put(pointer, BTN_PILL_MENU + i);
+				if (i == 2) { // # Numpad toggle
+					numpadOpen = !numpadOpen;
 				}
+				vk.invalidateOverlay();
+				return true;
 			}
-			return true;
 		}
 
-		// Generous D-Pad hit box for smooth thumb slide
+		// 2. If numpad is open: tap cell dispatches key; tap ANYWHERE outside closes it!
+		if (numpadOpen) {
+			if (numpadPopupRect.contains(x, y)) {
+				for (int i = 0; i < 12; i++) {
+					if (numCellRects[i].contains(x, y)) {
+						vk.vibrateKey();
+						activeNumIndex = i;
+						pointerToBtn.put(pointer, BTN_NUM_BASE + i);
+						vk.dispatchKeyDown(NUMPAD_KEY_INDICES[i]);
+						vk.invalidateOverlay();
+						return true;
+					}
+				}
+				return true;
+			} else {
+				numpadOpen = false;
+				vk.invalidateOverlay();
+				return true;
+			}
+		}
+
+		// 3. D-Pad
 		if (hitDpad(x, y)) {
 			dpadPointer = pointer;
 			pointerToBtn.put(pointer, BTN_DPAD);
@@ -342,6 +434,7 @@ final class LemuroidPad {
 			return true;
 		}
 
+		// 4. A & B
 		if (hitCircle(x, y, btnACx, btnACy, actionRadius * 1.18f)) {
 			vk.vibrateKey();
 			aPressed = true;
@@ -360,6 +453,7 @@ final class LemuroidPad {
 			return true;
 		}
 
+		// 5. Select & Start
 		if (selectRect.contains(x, y)) {
 			vk.vibrateKey();
 			selectPressed = true;
@@ -415,6 +509,11 @@ final class LemuroidPad {
 			startPressed = false;
 			vk.dispatchKeyUp(VirtualKeyboard.KEY_MENU);
 			vk.invalidateOverlay();
+		} else if (btn >= BTN_PILL_MENU && btn <= BTN_PILL_WIDE) {
+			int idx = btn - BTN_PILL_MENU;
+			activePill = -1;
+			handlePillAction(idx);
+			vk.invalidateOverlay();
 		} else if (btn >= BTN_NUM_BASE && btn < BTN_NUM_BASE + 12) {
 			int idx = btn - BTN_NUM_BASE;
 			if (activeNumIndex == idx) activeNumIndex = -1;
@@ -424,9 +523,26 @@ final class LemuroidPad {
 		return true;
 	}
 
+	private void handlePillAction(int idx) {
+		MicroActivity act = ContextHolder.getActivity();
+		if (act == null) return;
+		switch (idx) {
+			case 0 -> act.runOnUiThread(act::openOptionsMenu);
+			case 1 -> act.runOnUiThread(act::takeScreenshotFromPad);
+			case 3 -> {
+				boolean nextDark = !isDarkTheme();
+				darkOverride = nextDark;
+				SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(act.getApplicationContext());
+				sp.edit().putString(Constants.PREF_THEME, nextDark ? "dark" : "light").apply();
+			}
+			case 4 -> act.runOnUiThread(act::toggleLemuroidWideMode);
+		}
+	}
+
 	void resetAll() {
 		pointerToBtn.clear();
 		dpadPointer = -1;
+		activePill = -1;
 		setDpadMask(0);
 		if (aPressed) { aPressed = false; vk.dispatchKeyUp(VirtualKeyboard.KEY_FIRE); }
 		if (bPressed) { bPressed = false; vk.dispatchKeyUp(VirtualKeyboard.KEY_SOFT_RIGHT); }
@@ -455,8 +571,7 @@ final class LemuroidPad {
 		float deadzone = dpadRadius * 0.20f;
 		int newMask = 0;
 		if (dx * dx + dy * dy > deadzone * deadzone) {
-			double angle = Math.toDegrees(Math.atan2(dy, dx)); // -180..180 (0 = right)
-			// 8-way with 22.5 deg sectors for crisp cardinal + smooth diagonal transitions
+			double angle = Math.toDegrees(Math.atan2(dy, dx));
 			if (angle >= -112.5 && angle <= -67.5) newMask = 1;           // UP
 			else if (angle > -67.5 && angle < -22.5) newMask = 1 | 2;     // UP-RIGHT
 			else if (angle >= -22.5 && angle <= 22.5) newMask = 2;        // RIGHT

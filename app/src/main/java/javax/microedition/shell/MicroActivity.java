@@ -150,26 +150,29 @@ public class MicroActivity extends AppCompatActivity {
 		SkinLayer skinLayer = SkinLayer.getInstance();
 		if (skinLayer != null) {
 			binding.overlay.addLayer(skinLayer);
-			if (!statusBarEnabled && !actionBarEnabled) {
-				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-					WindowManager.LayoutParams attributes = getWindow().getAttributes();
-					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-						attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-					} else {
-						attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-					}
-					getWindow().setAttributes(attributes);
-				}
-			}
 		}
 		VirtualKeyboard vk = ContextHolder.getVk();
 		int orientation = microLoader.getOrientation();
 		if (vk != null) {
 			vk.setView(binding.overlay);
 			binding.overlay.addLayer(vk);
-			if (vk.isPhone() && !vk.isLemuroid()) {
+			if (vk.isLemuroid()) {
+				actionBarEnabled = false;
+				statusBarEnabled = false;
+				binding.toolbar.setVisibility(View.GONE);
+				hideSystemUI();
+			} else if (vk.isPhone()) {
 				orientation = ORIENTATION_PORTRAIT;
 			}
+		}
+		if (!statusBarEnabled && !actionBarEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+			WindowManager.LayoutParams attributes = getWindow().getAttributes();
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+				attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+			} else {
+				attributes.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+			}
+			getWindow().setAttributes(attributes);
 		}
 		setOrientation(orientation);
 		menuKey = microLoader.getMenuKeyCode();
@@ -315,6 +318,20 @@ public class MicroActivity extends AppCompatActivity {
 
 	public Displayable getCurrent() {
 		return current;
+	}
+
+	public void takeScreenshotFromPad() {
+		takeScreenshot();
+	}
+
+	public boolean isLemuroidWideMode() {
+		return current instanceof Canvas && ((Canvas) current).isWideScaleMode();
+	}
+
+	public void toggleLemuroidWideMode() {
+		if (current instanceof Canvas) {
+			((Canvas) current).toggleWideScaleMode();
+		}
 	}
 
 	public boolean isVisible() {
@@ -593,7 +610,13 @@ public class MicroActivity extends AppCompatActivity {
 				.setSingleChoiceItems(R.array.PREF_VK_TYPE_ENTRIES, vk.getLayout(), null)
 				.setPositiveButton(android.R.string.ok, (d, w) -> {
 					vk.setLayout(((AlertDialog) d).getListView().getCheckedItemPosition());
-					if (vk.isPhone() && !vk.isLemuroid()) {
+					if (vk.isLemuroid()) {
+						actionBarEnabled = false;
+						statusBarEnabled = false;
+						binding.toolbar.setVisibility(View.GONE);
+						hideSystemUI();
+						setOrientation(microLoader.getOrientation());
+					} else if (vk.isPhone()) {
 						setOrientation(ORIENTATION_PORTRAIT);
 					} else {
 						setOrientation(microLoader.getOrientation());

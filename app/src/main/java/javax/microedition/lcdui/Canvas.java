@@ -245,6 +245,16 @@ public abstract class Canvas extends Displayable {
 				KeyMapper.convertKeyCode(keyCode)));
 	}
 
+	public boolean isWideScaleMode() {
+		return settings.screenScaleType == 2;
+	}
+
+	public void toggleWideScaleMode() {
+		settings.screenScaleType = (settings.screenScaleType == 2) ? 1 : 2;
+		updateSize();
+		repaintInternal();
+	}
+
 	public void doShowNotify() {
 		visible = true;
 		showNotify();
@@ -259,7 +269,9 @@ public abstract class Canvas extends Displayable {
 		if (settings.graphicsMode != 2) return; // Fix for Android Pie
 		CanvasWrapper g = canvasWrapper;
 		g.bind(canvas);
-		g.clear(settings.screenBackgroundColor | Color.BLACK);
+		int bgColor = (ContextHolder.getVk() != null && ContextHolder.getVk().isLemuroid())
+				? Color.BLACK : (settings.screenBackgroundColor | Color.BLACK);
+		g.clear(bgColor);
 		SkinLayer skinLayer = SkinLayer.getInstance();
 		int p = skinLayer != null && skinLayer.hasDisplayFrame() ? 0 : settings.screenPadding;
 		canvas.clipRect(p, p, displayWidth - p, displayHeight - p);
@@ -320,14 +332,18 @@ public abstract class Canvas extends Displayable {
 		} else {
 			scaledDisplayWidth = displayWidth - settings.screenPadding * 2;
 			VirtualKeyboard vk = ContextHolder.getVk();
+			boolean isLemuroid = vk != null && vk.isLemuroid();
+			if (isLemuroid) {
+				scaledDisplayWidth = displayWidth;
+			}
 			boolean isPhoneSkin = vk != null && vk.isPhone();
 
 			// if phone keyboard layout is active, then scale down the virtual screen
 			if (isPhoneSkin) {
 				float vkHeight = vk.getPhoneKeyboardHeight(displayWidth, displayHeight);
-				scaledDisplayHeight = (int) (displayHeight - vkHeight - 1) - settings.screenPadding;
+				scaledDisplayHeight = (int) (displayHeight - vkHeight - 1) - (isLemuroid ? 0 : settings.screenPadding);
 			} else {
-				scaledDisplayHeight = displayHeight - settings.screenPadding * 2;
+				scaledDisplayHeight = displayHeight - (isLemuroid ? 0 : settings.screenPadding * 2);
 			}
 		}
 
@@ -391,33 +407,40 @@ public abstract class Canvas extends Displayable {
 		onWidth = onWidth * scaleRatio / 100;
 		onHeight = onHeight * scaleRatio / 100;
 
-		switch (settings.screenGravity) {
-			case 0 -> { // left
-				onX = 0;
-				onY = (scaledDisplayHeight - onHeight) / 2;
-			}
-			case 1 -> { // top
-				onX = (scaledDisplayWidth - onWidth) / 2;
-				onY = 0;
-			}
-			case 2 -> { // center
-				onX = (scaledDisplayWidth - onWidth) / 2;
-				onY = (scaledDisplayHeight - onHeight) / 2;
-			}
-			case 3 -> { // right
-				onX = scaledDisplayWidth - onWidth;
-				onY = (scaledDisplayHeight - onHeight) / 2;
-			}
-			case 4 -> { // bottom
-				onX = (scaledDisplayWidth - onWidth) / 2;
-				onY = scaledDisplayHeight - onHeight;
+		VirtualKeyboard vkLemuroid = ContextHolder.getVk();
+		boolean lemuroidActive = vkLemuroid != null && vkLemuroid.isLemuroid();
+		if (lemuroidActive) {
+			onX = (scaledDisplayWidth - onWidth) / 2;
+			onY = (displayWidth > displayHeight) ? (scaledDisplayHeight - onHeight) / 2 : 0;
+		} else {
+			switch (settings.screenGravity) {
+				case 0 -> { // left
+					onX = 0;
+					onY = (scaledDisplayHeight - onHeight) / 2;
+				}
+				case 1 -> { // top
+					onX = (scaledDisplayWidth - onWidth) / 2;
+					onY = 0;
+				}
+				case 2 -> { // center
+					onX = (scaledDisplayWidth - onWidth) / 2;
+					onY = (scaledDisplayHeight - onHeight) / 2;
+				}
+				case 3 -> { // right
+					onX = scaledDisplayWidth - onWidth;
+					onY = (scaledDisplayHeight - onHeight) / 2;
+				}
+				case 4 -> { // bottom
+					onX = (scaledDisplayWidth - onWidth) / 2;
+					onY = scaledDisplayHeight - onHeight;
+				}
 			}
 		}
 
 		if (skinLayer != null && skinLayer.hasDisplayFrame()) {
 			onX += virtualScreen.left;
 			onY += virtualScreen.top;
-		} else {
+		} else if (!lemuroidActive) {
 			onX += settings.screenPadding;
 			onY += settings.screenPadding;
 		}
@@ -641,7 +664,9 @@ public abstract class Canvas extends Displayable {
 				}
 				CanvasWrapper g = this.canvasWrapper;
 				g.bind(canvas);
-				g.clear(settings.screenBackgroundColor | Color.BLACK);
+				int bgColor = (ContextHolder.getVk() != null && ContextHolder.getVk().isLemuroid())
+				? Color.BLACK : (settings.screenBackgroundColor | Color.BLACK);
+		g.clear(bgColor);
 				SkinLayer skinLayer = SkinLayer.getInstance();
 				int p = skinLayer != null && skinLayer.hasDisplayFrame() ? 0 : settings.screenPadding;
 				canvas.clipRect(p, p, displayWidth - p, displayHeight - p);
@@ -742,7 +767,8 @@ public abstract class Canvas extends Displayable {
 		@Override
 		public void onSurfaceCreated(GL10 gl, EGLConfig config) {
 			program = new ShaderProgram(settings.shader);
-			int c = settings.screenBackgroundColor;
+			int c = (ContextHolder.getVk() != null && ContextHolder.getVk().isLemuroid())
+					? 0x000000 : settings.screenBackgroundColor;
 			glClearColor((c >> 16 & 0xff) / 255.0f, (c >> 8 & 0xff) / 255.0f, (c & 0xff) / 255.0f, 1.0f);
 			glDisable(GL_BLEND);
 			glDisable(GL_DEPTH_TEST);
