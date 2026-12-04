@@ -255,6 +255,11 @@ public abstract class Canvas extends Displayable {
 		repaintInternal();
 	}
 
+	public void refreshLayout() {
+		updateSize();
+		repaintInternal();
+	}
+
 	public void toggleAutoFitDeviceScreen() {
 		if (settings.screenWidth == 0 && settings.screenHeight == 0) {
 			settings.screenWidth = 240;

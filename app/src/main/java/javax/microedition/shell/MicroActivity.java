@@ -342,8 +342,7 @@ public class MicroActivity extends AppCompatActivity {
 
 	public void onDeckModeChanged() {
 		if (current instanceof Canvas) {
-			((Canvas) current).updateSize();
-			((Canvas) current).repaintInternal();
+			((Canvas) current).refreshLayout();
 		}
 	}
 
