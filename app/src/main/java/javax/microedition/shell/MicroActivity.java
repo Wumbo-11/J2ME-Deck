@@ -164,12 +164,6 @@ public class MicroActivity extends AppCompatActivity {
 				statusBarEnabled = false;
 				binding.toolbar.setVisibility(View.GONE);
 				hideSystemUI();
-				if (microLoader.isAutoTouchGame()) {
-					vk.setLemuroidPureFullscreenDefault();
-				}
-				if (microLoader.isAutoLandscape()) {
-					orientation = ORIENTATION_LANDSCAPE;
-				}
 			} else if (vk.isPhone()) {
 				orientation = ORIENTATION_PORTRAIT;
 			}
@@ -352,6 +346,16 @@ public class MicroActivity extends AppCompatActivity {
 	public void toggleAutoFitDeviceScreen() {
 		if (current instanceof Canvas) {
 			((Canvas) current).toggleAutoFitDeviceScreen();
+		}
+	}
+
+	public Canvas getActiveCanvas() {
+		return current instanceof Canvas ? (Canvas) current : null;
+	}
+
+	public void saveCurrentProfile() {
+		if (microLoader != null && microLoader.params != null) {
+			ru.playsoftware.j2meloader.config.ProfilesManager.saveConfig(microLoader.params);
 		}
 	}
 

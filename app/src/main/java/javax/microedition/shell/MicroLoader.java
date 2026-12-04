@@ -96,32 +96,11 @@ public class MicroLoader {
 		appDirName = appDir.getName();
 	}
 
-	private boolean autoTouchGame;
-	private boolean autoLandscape;
-
-	boolean isAutoTouchGame() {
-		return autoTouchGame;
-	}
-
-	boolean isAutoLandscape() {
-		return autoLandscape;
-	}
-
 	private void detectTouchAndScreenFromManifest() {
 		File mf = new File(appDir, Config.MIDLET_MANIFEST_FILE);
 		if (!mf.exists()) return;
 		try {
 			Descriptor desc = new Descriptor(mf, false);
-			String keypad = desc.getAttrs().get("Nokia-MIDlet-On-Screen-Keypad");
-			String touch = desc.getAttrs().get("MIDlet-Touch-Support");
-			if ((keypad != null && ("no".equalsIgnoreCase(keypad.trim()) || "none".equalsIgnoreCase(keypad.trim())))
-					|| "true".equalsIgnoreCase(touch != null ? touch.trim() : "")) {
-				autoTouchGame = true;
-			}
-			String orient = desc.getAttrs().get("Nokia-MIDlet-App-Orientation");
-			if (orient != null && orient.toLowerCase().contains("landscape")) {
-				autoLandscape = true;
-			}
 			if (params.screenWidth == 240 && params.screenHeight == 320) {
 				String win = desc.getAttrs().get("Nokia-MIDlet-Original-Window-Size");
 				if (win == null) win = desc.getAttrs().get("Nokia-MIDlet-Target-Display-Size");
@@ -133,19 +112,9 @@ public class MicroLoader {
 						if (w >= 120 && h >= 120) {
 							params.screenWidth = w;
 							params.screenHeight = h;
-							if (w > h) autoLandscape = true;
 						}
 					}
-				} else if (autoTouchGame) {
-					params.screenWidth = 360;
-					params.screenHeight = 640;
 				}
-			}
-			if (params.screenWidth > params.screenHeight) {
-				autoLandscape = true;
-			}
-			if (autoTouchGame) {
-				params.screenScaleType = 2;
 			}
 		} catch (Exception ignored) {
 		}

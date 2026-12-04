@@ -94,6 +94,10 @@ final class DeckGameMenu {
 		scroll.addView(list);
 		root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
+		addRow(activity, list, "🔍", "Zoom & Fit Screen (Live)", textPrimary, textSecondary, () -> {
+			dialog.dismiss();
+			DeckZoomDialog.show(activity);
+		});
 		addRow(activity, list, "🎮", "Switch Pad Mode (Deck / Center / Full)", textPrimary, textSecondary, () -> {
 			dialog.dismiss();
 			VirtualKeyboard padVk = ContextHolder.getVk();

@@ -55,6 +55,12 @@ public class ProfileModel {
 	@SerializedName("ScreenScaleRatio")
 	public int screenScaleRatio;
 
+	@SerializedName("ScreenZoomX")
+	public int screenZoomX = 100;
+
+	@SerializedName("ScreenZoomY")
+	public int screenZoomY = 100;
+
 	@SerializedName("Orientation")
 	public int orientation;
 

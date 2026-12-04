@@ -260,6 +260,41 @@ public abstract class Canvas extends Displayable {
 		repaintInternal();
 	}
 
+	public int getZoomX() {
+		return settings.screenZoomX > 0 ? settings.screenZoomX : 100;
+	}
+
+	public int getZoomY() {
+		return settings.screenZoomY > 0 ? settings.screenZoomY : 100;
+	}
+
+	public void setZoom(int zoomX, int zoomY) {
+		settings.screenZoomX = Math.max(40, Math.min(250, zoomX));
+		settings.screenZoomY = Math.max(40, Math.min(250, zoomY));
+		updateSize();
+		repaintInternal();
+	}
+
+	public void setScaleTypeMode(int scaleType) {
+		settings.screenScaleType = scaleType;
+		updateSize();
+		repaintInternal();
+	}
+
+	public void swapScreenDimensions() {
+		int w = settings.screenWidth;
+		int h = settings.screenHeight;
+		if (w <= 0 || h <= 0) {
+			w = width;
+			h = height;
+		}
+		settings.screenWidth = h;
+		settings.screenHeight = w;
+		Displayable.setVirtualSize(h, w);
+		updateSize();
+		repaintInternal();
+	}
+
 	public void toggleAutoFitDeviceScreen() {
 		if (settings.screenWidth == 0 && settings.screenHeight == 0) {
 			settings.screenWidth = 240;
@@ -423,6 +458,10 @@ public abstract class Canvas extends Displayable {
 
 		onWidth = onWidth * scaleRatio / 100;
 		onHeight = onHeight * scaleRatio / 100;
+		int zx = settings.screenZoomX > 0 ? settings.screenZoomX : 100;
+		int zy = settings.screenZoomY > 0 ? settings.screenZoomY : 100;
+		onWidth = onWidth * zx / 100;
+		onHeight = onHeight * zy / 100;
 
 		VirtualKeyboard vkLemuroid = ContextHolder.getVk();
 		boolean lemuroidActive = vkLemuroid != null && vkLemuroid.isLemuroid();
