@@ -94,6 +94,15 @@ final class DeckGameMenu {
 		scroll.addView(list);
 		root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
+		addRow(activity, list, "🎮", "Switch Pad Mode (Deck / Center / Full)", textPrimary, textSecondary, () -> {
+			dialog.dismiss();
+			VirtualKeyboard padVk = ContextHolder.getVk();
+			if (padVk != null) padVk.cycleLemuroidMode();
+		});
+		addRow(activity, list, "⛶", "Auto-Fit Device Screen (Toggle)", textPrimary, textSecondary, () -> {
+			dialog.dismiss();
+			activity.toggleAutoFitDeviceScreen();
+		});
 		addRow(activity, list, "⬇", "Save Progress (Backup)", textPrimary, textSecondary, () -> {
 			dialog.dismiss();
 			activity.quickSaveData();

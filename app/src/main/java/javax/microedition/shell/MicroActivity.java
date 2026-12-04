@@ -164,6 +164,9 @@ public class MicroActivity extends AppCompatActivity {
 				statusBarEnabled = false;
 				binding.toolbar.setVisibility(View.GONE);
 				hideSystemUI();
+				if (microLoader.isAutoTouchGame()) {
+					vk.setLemuroidPureFullscreenDefault();
+				}
 			} else if (vk.isPhone()) {
 				orientation = ORIENTATION_PORTRAIT;
 			}
@@ -334,6 +337,19 @@ public class MicroActivity extends AppCompatActivity {
 	public void toggleLemuroidWideMode() {
 		if (current instanceof Canvas) {
 			((Canvas) current).toggleWideScaleMode();
+		}
+	}
+
+	public void onDeckModeChanged() {
+		if (current instanceof Canvas) {
+			((Canvas) current).updateSize();
+			((Canvas) current).repaintInternal();
+		}
+	}
+
+	public void toggleAutoFitDeviceScreen() {
+		if (current instanceof Canvas) {
+			((Canvas) current).toggleAutoFitDeviceScreen();
 		}
 	}
 

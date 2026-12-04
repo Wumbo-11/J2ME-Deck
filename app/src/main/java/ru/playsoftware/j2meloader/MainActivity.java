@@ -69,6 +69,7 @@ public class MainActivity extends AppCompatActivity {
 					.replace(R.id.container, fragment).commit();
 		}
 		setVolumeControlStream(AudioManager.STREAM_MUSIC);
+		ru.playsoftware.j2meloader.util.UpdateChecker.checkIfNeeded(this);
 	}
 
 	private void checkAndCreateDirs() {

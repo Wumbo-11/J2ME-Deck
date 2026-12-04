@@ -96,12 +96,47 @@ public class MicroLoader {
 		appDirName = appDir.getName();
 	}
 
+	private boolean autoTouchGame;
+
+	boolean isAutoTouchGame() {
+		return autoTouchGame;
+	}
+
+	private void detectTouchAndScreenFromManifest() {
+		File mf = new File(appDir, Config.MIDLET_MANIFEST_FILE);
+		if (!mf.exists()) return;
+		try {
+			Descriptor desc = new Descriptor(mf, false);
+			String keypad = desc.getAttrs().get("Nokia-MIDlet-On-Screen-Keypad");
+			if (keypad != null && ("no".equalsIgnoreCase(keypad.trim()) || "none".equalsIgnoreCase(keypad.trim()))) {
+				autoTouchGame = true;
+			}
+			if (params.screenWidth == 240 && params.screenHeight == 320) {
+				String win = desc.getAttrs().get("Nokia-MIDlet-Original-Window-Size");
+				if (win == null) win = desc.getAttrs().get("Nokia-MIDlet-Target-Display-Size");
+				if (win != null) {
+					String[] parts = win.trim().split("[,xX\\s]+");
+					if (parts.length == 2) {
+						int w = Integer.parseInt(parts[0]);
+						int h = Integer.parseInt(parts[1]);
+						if (w >= 120 && h >= 120) {
+							params.screenWidth = w;
+							params.screenHeight = h;
+						}
+					}
+				}
+			}
+		} catch (Exception ignored) {
+		}
+	}
+
 	public boolean init() {
 		File config = new File(workDir + Config.MIDLET_CONFIGS_DIR + appDirName);
 		this.params = ProfilesManager.loadConfig(config);
 		if (params == null) {
 			return false;
 		}
+		detectTouchAndScreenFromManifest();
 		Display.initDisplay();
 		Graphics3D.initGraphics3D();
 		File cacheDir = ContextHolder.getCacheDir();

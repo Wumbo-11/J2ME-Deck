@@ -492,6 +492,7 @@ public class VirtualKeyboard implements Overlay, Runnable {
 
 	public float getPhoneKeyboardHeight(float w, float h) {
 		if (layoutVariant == TYPE_LEMUROID) {
+			if (lemuroidPad.isPureFullscreen()) return 0f;
 			return Math.min(h * 0.37f, w * 0.88f);
 		}
 		return PHONE_KEY_ROWS * getKeySize(w, h) * PHONE_KEY_SCALE_Y;
@@ -815,6 +816,18 @@ public class VirtualKeyboard implements Overlay, Runnable {
 		return layoutVariant == TYPE_LEMUROID;
 	}
 
+	public boolean isLemuroidPureFullscreen() {
+		return layoutVariant == TYPE_LEMUROID && lemuroidPad.isPureFullscreen();
+	}
+
+	public void cycleLemuroidMode() {
+		lemuroidPad.cycleMode();
+	}
+
+	public void setLemuroidPureFullscreenDefault() {
+		lemuroidPad.setPureFullscreenMode();
+	}
+
 	public boolean isLemuroidEditMode() {
 		return lemuroidPad.isEditMode();
 	}
@@ -838,7 +851,7 @@ public class VirtualKeyboard implements Overlay, Runnable {
 
 	public boolean isPhone() {
 		return layoutVariant == TYPE_PHONE || layoutVariant == TYPE_PHONE_ARROWS
-				|| (layoutVariant == TYPE_LEMUROID && isPortrait());
+				|| (layoutVariant == TYPE_LEMUROID && isPortrait() && !lemuroidPad.isPureFullscreen());
 	}
 
 	private void highlightGroup(int group) {
