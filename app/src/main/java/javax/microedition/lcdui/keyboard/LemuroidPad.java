@@ -28,6 +28,9 @@ import javax.microedition.lcdui.graphics.CanvasWrapper;
 import javax.microedition.shell.MicroActivity;
 import javax.microedition.util.ContextHolder;
 
+import java.io.File;
+
+import ru.playsoftware.j2meloader.config.Config;
 import ru.playsoftware.j2meloader.util.Constants;
 
 /**
@@ -55,7 +58,18 @@ final class LemuroidPad {
 	private static final int BTN_HANDLE = 120;
 	private static final int BTN_CENTER_ACT = 121;
 	private static final int BTN_EDGE_SWIPE = 122;
+	private static final int BTN_X = 123;
+	private static final int BTN_Y = 124;
+	private static final int BTN_TOGGLE_4B = 125;
 	private static final int BTN_NUM_BASE = 200; // 200..211
+	private static final int BTN_PICKER_BASE = 220; // 220..227
+
+	private static final int[] PICKER_KEYS = {
+			VirtualKeyboard.KEY_NUM0, VirtualKeyboard.KEY_STAR, VirtualKeyboard.KEY_POUND,
+			VirtualKeyboard.KEY_NUM7, VirtualKeyboard.KEY_NUM9, VirtualKeyboard.KEY_NUM1,
+			VirtualKeyboard.KEY_NUM3, VirtualKeyboard.KEY_SOFT_RIGHT
+	};
+	private static final String[] PICKER_LABELS = {"0", "*", "#", "7", "9", "1", "3", "BACK"};
 
 	private static final int DRAG_NONE = 0;
 	private static final int DRAG_HANDLE = 1;
@@ -88,17 +102,26 @@ final class LemuroidPad {
 	private final RectF handleRect = new RectF();
 	private float dpadCx, dpadCy, dpadRadius;
 	private float centerBtnRadius;
-	private float btnACx, btnACy, btnBCx, btnBCy, actionRadius;
+	private float btnACx, btnACy, btnBCx, btnBCy, btnXCx, btnXCy, btnYCx, btnYCy, actionRadius;
+	private final RectF toggle4bRect = new RectF();
 	private final RectF selectRect = new RectF();
 	private final RectF startRect = new RectF();
 	private final RectF[] pillRects = new RectF[5]; // Menu, Shot, #, Theme, Wide
+	private final RectF[] pickerRects = new RectF[8];
 	private final RectF editDoneRect = new RectF();
 	private final RectF editResetRect = new RectF();
 	private final RectF numpadPopupRect = new RectF();
 	private final RectF[] numCellRects = new RectF[12];
 
-	// Saved position offsets
+	// Saved position offsets & per-game button bindings
 	private boolean prefsLoaded = false;
+	private boolean fourButtonMode = false;
+	private int bKey = VirtualKeyboard.KEY_NUM0;
+	private int xKey = VirtualKeyboard.KEY_STAR;
+	private int yKey = VirtualKeyboard.KEY_POUND;
+	private int pickerTarget = 0; // 0=none, 1=B, 2=X, 3=Y
+	private int heldActionTarget = 0;
+	private boolean pickerTriggered = false;
 	private float portControlsBiasY = -0.05f;
 	private float portDpadDx = 0f, portDpadDy = 0f;
 	private float portAbDx = 0f, portAbDy = 0f;
@@ -111,7 +134,7 @@ final class LemuroidPad {
 	private final SparseIntArray pointerToBtn = new SparseIntArray(8);
 	private int dpadMask = 0;
 	private int dpadPointer = -1;
-	private boolean aPressed, bPressed, selectPressed, startPressed;
+	private boolean aPressed, bPressed, xPressed, yPressed, selectPressed, startPressed;
 	private boolean centerPressed, centerSecondaryTriggered;
 	private int activePill = -1;
 	private int activeNumIndex = -1;
@@ -126,6 +149,7 @@ final class LemuroidPad {
 	private Boolean darkOverride = null;
 
 	private final Runnable centerHoldRunnable;
+	private final Runnable actionHoldRunnable;
 
 	// Pre-allocated drawing objects
 	private final Paint deckPaint = new Paint();
@@ -153,7 +177,26 @@ final class LemuroidPad {
 				this.vk.invalidateOverlay();
 			}
 		};
+		this.actionHoldRunnable = () -> {
+			if (heldActionTarget != 0 && !pickerTriggered) {
+				pickerTriggered = true;
+				if (heldActionTarget == 1 && bPressed) {
+					bPressed = false;
+					this.vk.dispatchKeyUp(bKey);
+				} else if (heldActionTarget == 2 && xPressed) {
+					xPressed = false;
+					this.vk.dispatchKeyUp(xKey);
+				} else if (heldActionTarget == 3 && yPressed) {
+					yPressed = false;
+					this.vk.dispatchKeyUp(yKey);
+				}
+				pickerTarget = heldActionTarget;
+				this.vk.vibrateKey();
+				this.vk.invalidateOverlay();
+			}
+		};
 		for (int i = 0; i < pillRects.length; i++) pillRects[i] = new RectF();
+		for (int i = 0; i < pickerRects.length; i++) pickerRects[i] = new RectF();
 		for (int i = 0; i < numCellRects.length; i++) numCellRects[i] = new RectF();
 
 		deckPaint.setStyle(Paint.Style.FILL);
@@ -261,6 +304,41 @@ final class LemuroidPad {
 		landAbDy = sp.getFloat(PREF_PAD_PREFIX + "l_ab_y", 0f);
 		landSsDx = sp.getFloat(PREF_PAD_PREFIX + "l_ss_x", 0f);
 		landSsDy = sp.getFloat(PREF_PAD_PREFIX + "l_ss_y", 0f);
+
+		String gameKey = PREF_PAD_PREFIX + "g_" + (act.getAppName() != null ? act.getAppName() : "def") + "_";
+		fourButtonMode = sp.getBoolean(gameKey + "4b", false);
+		if (sp.contains(gameKey + "bk")) {
+			bKey = sp.getInt(gameKey + "bk", VirtualKeyboard.KEY_NUM0);
+			xKey = sp.getInt(gameKey + "xk", VirtualKeyboard.KEY_STAR);
+			yKey = sp.getInt(gameKey + "yk", VirtualKeyboard.KEY_POUND);
+		} else {
+			String appPath = act.getAppPath();
+			int[] detected = appPath != null
+					? DexKeyScanner.scanActionKeys(new File(appPath, Config.MIDLET_DEX_FILE))
+					: new int[]{VirtualKeyboard.KEY_NUM0, VirtualKeyboard.KEY_STAR, VirtualKeyboard.KEY_POUND};
+			bKey = detected[0];
+			xKey = detected[1];
+			yKey = detected[2];
+		}
+	}
+
+	private void saveGameBindings() {
+		MicroActivity act = ContextHolder.getActivity();
+		if (act == null) return;
+		String gameKey = PREF_PAD_PREFIX + "g_" + (act.getAppName() != null ? act.getAppName() : "def") + "_";
+		PreferenceManager.getDefaultSharedPreferences(act.getApplicationContext()).edit()
+				.putBoolean(gameKey + "4b", fourButtonMode)
+				.putInt(gameKey + "bk", bKey)
+				.putInt(gameKey + "xk", xKey)
+				.putInt(gameKey + "yk", yKey)
+				.apply();
+	}
+
+	private static String keyLabel(int vkKey) {
+		for (int i = 0; i < PICKER_KEYS.length; i++) {
+			if (PICKER_KEYS[i] == vkKey) return PICKER_LABELS[i];
+		}
+		return "?";
 	}
 
 	private void saveOffsets() {
@@ -330,32 +408,72 @@ final class LemuroidPad {
 				}
 			}
 
-			// Top-reachable SOFT L & BACK buttons right below the pill bar
-			float ssW = Math.min(w * 0.185f, 152f);
+			// Top-reachable SOFT L & BACK buttons aligned with ☰ (left) and ⛶ (right), with generous spacing
+			float ssW = Math.min(w * 0.19f, 152f);
 			float ssH = Math.min(deckH * 0.105f, 46f);
-			float ssY = (topBarHidden ? handleRect.bottom + 6f : rowY + pillH + 6f) + portSsDy * (deckH * 0.4f);
-			selectRect.set(18f + portSsDx * w, ssY, 18f + ssW + portSsDx * w, ssY + ssH);
-			startRect.set(w - ssW - 18f + portSsDx * w, ssY, w - 18f + portSsDx * w, ssY + ssH);
+			float ssY = (topBarHidden ? handleRect.bottom + 12f : rowY + pillH + 14f) + portSsDy * (deckH * 0.4f);
+			selectRect.set(rowStartX + portSsDx * w, ssY, rowStartX + ssW + portSsDx * w, ssY + ssH);
+			startRect.set(rowStartX + rowW - ssW + portSsDx * w, ssY, rowStartX + rowW + portSsDx * w, ssY + ssH);
 
-			float controlsTop = ssY + ssH + 6f;
+			float controlsTop = ssY + ssH + 10f;
 			float controlsH = h - controlsTop;
 			float shiftY = portControlsBiasY * controlsH;
 
+			float t4W = Math.min(w * 0.095f, 72f);
+			float t4H = Math.min(controlsH * 0.11f, 36f);
+			toggle4bRect.set(rowStartX + rowW - t4W, controlsTop + 2f, rowStartX + rowW, controlsTop + 2f + t4H);
+
 			if (padMode == MODE_CENTER_PAD) {
-				dpadRadius = Math.min(w * 0.23f, controlsH * 0.44f);
-				dpadCx = w * 0.5f + portDpadDx * w;
-				dpadCy = controlsTop + controlsH * 0.50f + shiftY + portDpadDy * controlsH;
+				dpadRadius = Math.min(w * 0.22f, controlsH * 0.43f);
+				dpadCx = (fourButtonMode ? w * 0.36f : w * 0.43f) + portDpadDx * w;
+				dpadCy = controlsTop + controlsH * 0.52f + shiftY + portDpadDy * controlsH;
 				centerBtnRadius = dpadRadius * 0.30f;
+
+				actionRadius = Math.min(w * 0.088f, controlsH * 0.185f);
+				if (fourButtonMode) {
+					btnBCx = w * 0.80f + portAbDx * w;
+					btnBCy = controlsTop + controlsH * 0.64f + shiftY + portAbDy * controlsH;
+					btnXCx = w * 0.72f + portAbDx * w;
+					btnXCy = controlsTop + controlsH * 0.34f + shiftY + portAbDy * controlsH;
+					btnYCx = w * 0.89f + portAbDx * w;
+					btnYCy = controlsTop + controlsH * 0.34f + shiftY + portAbDy * controlsH;
+				} else {
+					btnBCx = w * 0.83f + portAbDx * w;
+					btnBCy = dpadCy + portAbDy * controlsH;
+				}
 			} else {
 				dpadRadius = Math.min(w * 0.19f, controlsH * 0.40f);
 				dpadCx = w * 0.24f + portDpadDx * w;
-				dpadCy = controlsTop + controlsH * 0.48f + shiftY + portDpadDy * controlsH;
+				dpadCy = controlsTop + controlsH * 0.50f + shiftY + portDpadDy * controlsH;
 
-				actionRadius = Math.min(w * 0.10f, controlsH * 0.21f);
-				btnBCx = w * 0.66f + portAbDx * w;
-				btnBCy = controlsTop + controlsH * 0.56f + shiftY + portAbDy * controlsH;
-				btnACx = w * 0.85f + portAbDx * w;
-				btnACy = controlsTop + controlsH * 0.38f + shiftY + portAbDy * controlsH;
+				if (fourButtonMode) {
+					actionRadius = Math.min(w * 0.086f, controlsH * 0.185f);
+					float cx = w * 0.755f + portAbDx * w;
+					float cy = controlsTop + controlsH * 0.50f + shiftY + portAbDy * controlsH;
+					float spreadX = actionRadius * 1.35f;
+					float spreadY = actionRadius * 1.15f;
+					btnACx = cx + spreadX; btnACy = cy + spreadY * 0.45f;
+					btnBCx = cx - spreadX; btnBCy = cy + spreadY * 0.85f;
+					btnXCx = cx - spreadX; btnXCy = cy - spreadY * 0.75f;
+					btnYCx = cx + spreadX; btnYCy = cy - spreadY * 1.05f;
+				} else {
+					actionRadius = Math.min(w * 0.10f, controlsH * 0.21f);
+					btnBCx = w * 0.66f + portAbDx * w;
+					btnBCy = controlsTop + controlsH * 0.58f + shiftY + portAbDy * controlsH;
+					btnACx = w * 0.85f + portAbDx * w;
+					btnACy = controlsTop + controlsH * 0.40f + shiftY + portAbDy * controlsH;
+				}
+			}
+
+			// 1-row quick picker bar for B/X/Y long-press
+			float pkGap = 6f;
+			float pkW = Math.min((w - 36f - pkGap * 7) / 8f, 88f);
+			float pkRowW = pkW * 8 + pkGap * 7;
+			float pkStartX = (w - pkRowW) * 0.5f;
+			float pkY = Math.max(8f, deckRect.top - 56f);
+			for (int i = 0; i < 8; i++) {
+				float l = pkStartX + i * (pkW + pkGap);
+				pickerRects[i].set(l, pkY, l + pkW, pkY + 46f);
 			}
 
 			float popW = Math.min(w * 0.72f, 640f);
@@ -412,6 +530,25 @@ final class LemuroidPad {
 			float popW = Math.min(w * 0.36f, 420f);
 			float popH = Math.min(h * 0.64f, 420f);
 			layoutNumpadPopup((w - popW) * 0.5f, (h - popH) * 0.5f, popW, popH);
+			toggle4bRect.set(w - 74f, pillRects[0].bottom + 10f, w - 16f, pillRects[0].bottom + 44f);
+			float pkGap = 6f;
+			float pkW = Math.min((w * 0.7f - pkGap * 7) / 8f, 76f);
+			float pkRowW = pkW * 8 + pkGap * 7;
+			float pkStartX = (w - pkRowW) * 0.5f;
+			for (int i = 0; i < 8; i++) {
+				float l = pkStartX + i * (pkW + pkGap);
+				pickerRects[i].set(l, h * 0.2f, l + pkW, h * 0.2f + 44f);
+			}
+			if (padMode == MODE_CONSOLE_DECK && fourButtonMode) {
+				btnXCx = btnBCx; btnXCy = btnBCy - actionRadius * 2.1f;
+				btnYCx = btnACx; btnYCy = btnACy - actionRadius * 2.1f;
+			} else if (padMode == MODE_CENTER_PAD) {
+				actionRadius = minDim * 0.095f;
+				btnBCx = w - actionRadius - 32f + landAbDx * w;
+				btnBCy = h * 0.58f + landAbDy * h;
+				btnXCx = btnBCx - actionRadius * 2.1f; btnXCy = btnBCy - actionRadius * 1.4f;
+				btnYCx = btnBCx; btnYCy = btnBCy - actionRadius * 2.1f;
+			}
 		}
 
 		float ebW = Math.min(w * 0.22f, 150f);
@@ -507,10 +644,24 @@ final class LemuroidPad {
 			String centerLabel = centerSecondaryTriggered ? "★" : "●";
 			drawCircleButton(canvas, dpadCx, dpadCy, centerBtnRadius, centerLabel,
 					centerPressed, alpha, dark ? 0x323442 : 0xE6E9F2, padStrokeRgb, centerActiveColor, textRgb);
+			drawCircleButton(canvas, btnBCx, btnBCy, actionRadius, "B·" + keyLabel(bKey),
+					bPressed, alpha, padRgb, padStrokeRgb, 0xFFE55353, textRgb);
+			if (fourButtonMode) {
+				drawCircleButton(canvas, btnXCx, btnXCy, actionRadius, "X·" + keyLabel(xKey),
+						xPressed, alpha, padRgb, padStrokeRgb, 0xFF3F8CFF, textRgb);
+				drawCircleButton(canvas, btnYCx, btnYCy, actionRadius, "Y·" + keyLabel(yKey),
+						yPressed, alpha, padRgb, padStrokeRgb, 0xFFFFB300, textRgb);
+			}
 		} else {
-			drawCircleButton(canvas, btnBCx, btnBCy, actionRadius, "B", bPressed, alpha, padRgb, padStrokeRgb, 0xFFE55353, textRgb);
+			drawCircleButton(canvas, btnBCx, btnBCy, actionRadius, "B·" + keyLabel(bKey), bPressed, alpha, padRgb, padStrokeRgb, 0xFFE55353, textRgb);
 			drawCircleButton(canvas, btnACx, btnACy, actionRadius, "A", aPressed, alpha, padRgb, padStrokeRgb, 0xFF4CAF50, textRgb);
+			if (fourButtonMode) {
+				drawCircleButton(canvas, btnXCx, btnXCy, actionRadius, "X·" + keyLabel(xKey), xPressed, alpha, padRgb, padStrokeRgb, 0xFF3F8CFF, textRgb);
+				drawCircleButton(canvas, btnYCx, btnYCy, actionRadius, "Y·" + keyLabel(yKey), yPressed, alpha, padRgb, padStrokeRgb, 0xFFFFB300, textRgb);
+			}
 		}
+
+		drawPill(canvas, toggle4bRect, fourButtonMode ? "2B" : "4B", fourButtonMode, alpha, padRgb, padStrokeRgb, accentRgb, mutedTextRgb);
 
 		drawPill(canvas, selectRect, "SOFT L", selectPressed, alpha, padRgb, padStrokeRgb, accentRgb, mutedTextRgb);
 		drawPill(canvas, startRect, "BACK", startPressed, alpha, padRgb, padStrokeRgb, accentRgb, mutedTextRgb);
@@ -534,6 +685,10 @@ final class LemuroidPad {
 			}
 			drawPill(canvas, editResetRect, "↺ Reset", false, 245, padRgb, padStrokeRgb, accentRgb, textRgb);
 			drawPill(canvas, editDoneRect, "✓ Done", true, 245, padRgb, padStrokeRgb, accentRgb, textRgb);
+		} else if (pickerTarget != 0) {
+			for (int i = 0; i < 8; i++) {
+				drawPill(canvas, pickerRects[i], PICKER_LABELS[i], false, 245, padRgb, padStrokeRgb, accentRgb, textRgb);
+			}
 		} else if (numpadOpen) {
 			drawNumpadPopup(canvas, alpha, dark, padRgb, padStrokeRgb, accentRgb, textRgb);
 		}
@@ -649,7 +804,44 @@ final class LemuroidPad {
 			dragPointer = pointer;
 			dragLastX = x;
 			dragLastY = y;
-			if (hitDpad(x, y)) {
+			if (padMode == MODE_CENTER_PAD && hitCircle(x, y, btnBCx, btnBCy, actionRadius * 1.18f)) {
+			vk.vibrateKey();
+			bPressed = true;
+			heldActionTarget = 1;
+			pickerTriggered = false;
+			pointerToBtn.put(pointer, BTN_B);
+			vk.dispatchKeyDown(bKey);
+			holdHandler.removeCallbacks(actionHoldRunnable);
+			holdHandler.postDelayed(actionHoldRunnable, 450L);
+			vk.invalidateOverlay();
+			return true;
+		}
+		if (padMode == MODE_CENTER_PAD && fourButtonMode && hitCircle(x, y, btnXCx, btnXCy, actionRadius * 1.18f)) {
+			vk.vibrateKey();
+			xPressed = true;
+			heldActionTarget = 2;
+			pickerTriggered = false;
+			pointerToBtn.put(pointer, BTN_X);
+			vk.dispatchKeyDown(xKey);
+			holdHandler.removeCallbacks(actionHoldRunnable);
+			holdHandler.postDelayed(actionHoldRunnable, 450L);
+			vk.invalidateOverlay();
+			return true;
+		}
+		if (padMode == MODE_CENTER_PAD && fourButtonMode && hitCircle(x, y, btnYCx, btnYCy, actionRadius * 1.18f)) {
+			vk.vibrateKey();
+			yPressed = true;
+			heldActionTarget = 3;
+			pickerTriggered = false;
+			pointerToBtn.put(pointer, BTN_Y);
+			vk.dispatchKeyDown(yKey);
+			holdHandler.removeCallbacks(actionHoldRunnable);
+			holdHandler.postDelayed(actionHoldRunnable, 450L);
+			vk.invalidateOverlay();
+			return true;
+		}
+
+		if (hitDpad(x, y)) {
 				dragTarget = DRAG_DPAD;
 				return true;
 			}
@@ -694,6 +886,34 @@ final class LemuroidPad {
 			}
 		}
 
+		if (pickerTarget != 0) {
+			for (int i = 0; i < 8; i++) {
+				if (pickerRects[i].contains(x, y)) {
+					vk.vibrateKey();
+					int chosen = PICKER_KEYS[i];
+					if (pickerTarget == 1) bKey = chosen;
+					else if (pickerTarget == 2) xKey = chosen;
+					else if (pickerTarget == 3) yKey = chosen;
+					saveGameBindings();
+					pickerTarget = 0;
+					vk.invalidateOverlay();
+					return true;
+				}
+			}
+			pickerTarget = 0;
+			vk.invalidateOverlay();
+			return true;
+		}
+
+		if (toggle4bRect.contains(x, y)) {
+			vk.vibrateKey();
+			fourButtonMode = !fourButtonMode;
+			saveGameBindings();
+			recomputeGeometry();
+			vk.invalidateOverlay();
+			return true;
+		}
+
 		if (numpadOpen) {
 			if (numpadPopupRect.contains(x, y)) {
 				for (int i = 0; i < 12; i++) {
@@ -726,6 +946,43 @@ final class LemuroidPad {
 			return true;
 		}
 
+		if (padMode == MODE_CENTER_PAD && hitCircle(x, y, btnBCx, btnBCy, actionRadius * 1.18f)) {
+			vk.vibrateKey();
+			bPressed = true;
+			heldActionTarget = 1;
+			pickerTriggered = false;
+			pointerToBtn.put(pointer, BTN_B);
+			vk.dispatchKeyDown(bKey);
+			holdHandler.removeCallbacks(actionHoldRunnable);
+			holdHandler.postDelayed(actionHoldRunnable, 450L);
+			vk.invalidateOverlay();
+			return true;
+		}
+		if (padMode == MODE_CENTER_PAD && fourButtonMode && hitCircle(x, y, btnXCx, btnXCy, actionRadius * 1.18f)) {
+			vk.vibrateKey();
+			xPressed = true;
+			heldActionTarget = 2;
+			pickerTriggered = false;
+			pointerToBtn.put(pointer, BTN_X);
+			vk.dispatchKeyDown(xKey);
+			holdHandler.removeCallbacks(actionHoldRunnable);
+			holdHandler.postDelayed(actionHoldRunnable, 450L);
+			vk.invalidateOverlay();
+			return true;
+		}
+		if (padMode == MODE_CENTER_PAD && fourButtonMode && hitCircle(x, y, btnYCx, btnYCy, actionRadius * 1.18f)) {
+			vk.vibrateKey();
+			yPressed = true;
+			heldActionTarget = 3;
+			pickerTriggered = false;
+			pointerToBtn.put(pointer, BTN_Y);
+			vk.dispatchKeyDown(yKey);
+			holdHandler.removeCallbacks(actionHoldRunnable);
+			holdHandler.postDelayed(actionHoldRunnable, 450L);
+			vk.invalidateOverlay();
+			return true;
+		}
+
 		if (hitDpad(x, y)) {
 			dpadPointer = pointer;
 			pointerToBtn.put(pointer, BTN_DPAD);
@@ -745,8 +1002,36 @@ final class LemuroidPad {
 			if (hitCircle(x, y, btnBCx, btnBCy, actionRadius * 1.18f)) {
 				vk.vibrateKey();
 				bPressed = true;
+				heldActionTarget = 1;
+				pickerTriggered = false;
 				pointerToBtn.put(pointer, BTN_B);
-				vk.dispatchKeyDown(VirtualKeyboard.KEY_SOFT_RIGHT);
+				vk.dispatchKeyDown(bKey);
+				holdHandler.removeCallbacks(actionHoldRunnable);
+				holdHandler.postDelayed(actionHoldRunnable, 450L);
+				vk.invalidateOverlay();
+				return true;
+			}
+			if (fourButtonMode && hitCircle(x, y, btnXCx, btnXCy, actionRadius * 1.18f)) {
+				vk.vibrateKey();
+				xPressed = true;
+				heldActionTarget = 2;
+				pickerTriggered = false;
+				pointerToBtn.put(pointer, BTN_X);
+				vk.dispatchKeyDown(xKey);
+				holdHandler.removeCallbacks(actionHoldRunnable);
+				holdHandler.postDelayed(actionHoldRunnable, 450L);
+				vk.invalidateOverlay();
+				return true;
+			}
+			if (fourButtonMode && hitCircle(x, y, btnYCx, btnYCy, actionRadius * 1.18f)) {
+				vk.vibrateKey();
+				yPressed = true;
+				heldActionTarget = 3;
+				pickerTriggered = false;
+				pointerToBtn.put(pointer, BTN_Y);
+				vk.dispatchKeyDown(yKey);
+				holdHandler.removeCallbacks(actionHoldRunnable);
+				holdHandler.postDelayed(actionHoldRunnable, 450L);
 				vk.invalidateOverlay();
 				return true;
 			}
@@ -870,8 +1155,28 @@ final class LemuroidPad {
 			vk.dispatchKeyUp(VirtualKeyboard.KEY_FIRE);
 			vk.invalidateOverlay();
 		} else if (btn == BTN_B) {
-			bPressed = false;
-			vk.dispatchKeyUp(VirtualKeyboard.KEY_SOFT_RIGHT);
+			holdHandler.removeCallbacks(actionHoldRunnable);
+			heldActionTarget = 0;
+			if (bPressed) {
+				bPressed = false;
+				vk.dispatchKeyUp(bKey);
+			}
+			vk.invalidateOverlay();
+		} else if (btn == BTN_X) {
+			holdHandler.removeCallbacks(actionHoldRunnable);
+			heldActionTarget = 0;
+			if (xPressed) {
+				xPressed = false;
+				vk.dispatchKeyUp(xKey);
+			}
+			vk.invalidateOverlay();
+		} else if (btn == BTN_Y) {
+			holdHandler.removeCallbacks(actionHoldRunnable);
+			heldActionTarget = 0;
+			if (yPressed) {
+				yPressed = false;
+				vk.dispatchKeyUp(yKey);
+			}
 			vk.invalidateOverlay();
 		} else if (btn == BTN_SELECT) {
 			selectPressed = false;
@@ -972,6 +1277,8 @@ final class LemuroidPad {
 
 	private void resetAllInputs() {
 		holdHandler.removeCallbacks(centerHoldRunnable);
+		holdHandler.removeCallbacks(actionHoldRunnable);
+		heldActionTarget = 0;
 		pointerToBtn.clear();
 		dpadPointer = -1;
 		activePill = -1;
@@ -984,7 +1291,9 @@ final class LemuroidPad {
 			centerSecondaryTriggered = false;
 		}
 		if (aPressed) { aPressed = false; vk.dispatchKeyUp(VirtualKeyboard.KEY_FIRE); }
-		if (bPressed) { bPressed = false; vk.dispatchKeyUp(VirtualKeyboard.KEY_SOFT_RIGHT); }
+		if (bPressed) { bPressed = false; vk.dispatchKeyUp(bKey); }
+		if (xPressed) { xPressed = false; vk.dispatchKeyUp(xKey); }
+		if (yPressed) { yPressed = false; vk.dispatchKeyUp(yKey); }
 		if (selectPressed) { selectPressed = false; vk.dispatchKeyUp(VirtualKeyboard.KEY_SOFT_LEFT); }
 		if (startPressed) { startPressed = false; vk.dispatchKeyUp(VirtualKeyboard.KEY_SOFT_RIGHT); }
 		if (activeNumIndex >= 0) {

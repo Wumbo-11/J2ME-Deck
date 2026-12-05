@@ -852,6 +852,10 @@ public class MicroActivity extends AppCompatActivity {
 		return appName;
 	}
 
+	public String getAppPath() {
+		return appPath;
+	}
+
 	public void toast(@StringRes int message) {
 		runOnUiThread(() -> Toast.makeText(this, message, Toast.LENGTH_LONG).show());
 	}
