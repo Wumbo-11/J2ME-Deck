@@ -550,6 +550,11 @@ public class MicroActivity extends AppCompatActivity {
 
 	@Override
 	public boolean onKeyLongPress(int keyCode, KeyEvent event) {
+		VirtualKeyboard vk = ContextHolder.getVk();
+		if (keyCode == KeyEvent.KEYCODE_BACK && vk != null && vk.isLemuroid()) {
+			openOptionsMenu();
+			return true;
+		}
 		if (keyCode == menuKey || keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_MENU) {
 			showExitConfirmation();
 			return true;
@@ -559,6 +564,11 @@ public class MicroActivity extends AppCompatActivity {
 
 	@Override
 	public boolean onKeyDown(int keyCode, KeyEvent event) {
+		VirtualKeyboard vk = ContextHolder.getVk();
+		if (keyCode == KeyEvent.KEYCODE_BACK && vk != null && vk.isLemuroid()) {
+			event.startTracking();
+			return true;
+		}
 		if (keyCode == KeyEvent.KEYCODE_MENU) {
 			return false;
 		}
@@ -567,6 +577,14 @@ public class MicroActivity extends AppCompatActivity {
 
 	@Override
 	public boolean onKeyUp(int keyCode, KeyEvent event) {
+		VirtualKeyboard vk = ContextHolder.getVk();
+		if (keyCode == KeyEvent.KEYCODE_BACK && vk != null && vk.isLemuroid()) {
+			if ((event.getFlags() & (KeyEvent.FLAG_LONG_PRESS | KeyEvent.FLAG_CANCELED)) == 0) {
+				vk.dispatchKeyDown(VirtualKeyboard.KEY_SOFT_RIGHT);
+				getWindow().getDecorView().postDelayed(() -> vk.dispatchKeyUp(VirtualKeyboard.KEY_SOFT_RIGHT), 60);
+			}
+			return true;
+		}
 		if ((keyCode == menuKey || keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_MENU)
 				&& (event.getFlags() & (KeyEvent.FLAG_LONG_PRESS | KeyEvent.FLAG_CANCELED)) == 0) {
 			openOptionsMenu();

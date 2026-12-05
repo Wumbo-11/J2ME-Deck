@@ -281,6 +281,26 @@ public abstract class Canvas extends Displayable {
 		repaintInternal();
 	}
 
+	private int detectFrameCount;
+	private int maxObservedW;
+	private int maxObservedH;
+
+	private static final int[][] STD_RES = {
+			{128, 128}, {128, 160}, {176, 208}, {176, 220}, {208, 208},
+			{240, 320}, {320, 240}, {240, 400}, {400, 240}, {240, 432},
+			{320, 480}, {480, 320}, {352, 416}, {360, 640}, {640, 360},
+			{480, 800}, {800, 480}, {480, 854}
+	};
+
+	private static int[] snapResolution(int w, int h) {
+		for (int[] s : STD_RES) {
+			if (Math.abs(w - s[0]) <= 12 && Math.abs(h - s[1]) <= 12) {
+				return s;
+			}
+		}
+		return new int[]{w, h};
+	}
+
 	public void applyResolutionPreset(int newW, int newH, boolean saveProfile) {
 		if (newW <= 0 || newH <= 0) return;
 		settings.screenWidth = newW;
@@ -985,19 +1005,37 @@ public abstract class Canvas extends Displayable {
 			}
 			Graphics g = offscreen.getSingleGraphics();
 			g.reset(l, t, r, b);
-			g.trackBounds = (settings.screenWidth == 240 && settings.screenHeight == 320);
+			boolean shouldDetect = (settings.screenWidth == 240 && settings.screenHeight == 320 && detectFrameCount < 15);
+			g.trackBounds = shouldDetect;
 			try {
 				paint(g);
 			} catch (Throwable e) {
 				Log.e(TAG, "Error in paint()", e);
 			}
-			if (g.trackBounds && (g.detectedWidth > width || g.detectedHeight > height)) {
-				final int dw = g.detectedWidth;
-				final int dh = g.detectedHeight;
-				g.trackBounds = false;
-				View v = innerView;
-				if (v != null) {
-					v.post(() -> applyResolutionPreset(dw, dh, true));
+			if (shouldDetect && g.detectedWidth >= 128 && g.detectedHeight >= 128) {
+				detectFrameCount++;
+				if (g.detectedWidth > maxObservedW) maxObservedW = g.detectedWidth;
+				if (g.detectedHeight > maxObservedH) maxObservedH = g.detectedHeight;
+				int targetW = 0, targetH = 0;
+				if (maxObservedW > width + 32 || maxObservedH > height + 32) {
+					int[] snapped = snapResolution(maxObservedW, maxObservedH);
+					targetW = snapped[0];
+					targetH = snapped[1];
+				} else if (detectFrameCount >= 12 && maxObservedW <= 212 && maxObservedH <= 224) {
+					int[] snapped = snapResolution(maxObservedW, maxObservedH);
+					if (snapped[0] < width || snapped[1] < height) {
+						targetW = snapped[0];
+						targetH = snapped[1];
+					}
+				}
+				if (targetW > 0 && targetH > 0) {
+					detectFrameCount = 999;
+					final int fw = targetW;
+					final int fh = targetH;
+					View v = innerView;
+					if (v != null) {
+						v.post(() -> applyResolutionPreset(fw, fh, true));
+					}
 				}
 			}
 			synchronized (bufferLock) {

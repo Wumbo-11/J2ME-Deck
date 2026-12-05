@@ -102,13 +102,34 @@ public class MicroLoader {
 		try {
 			Descriptor desc = new Descriptor(mf, false);
 			if (params.screenWidth == 240 && params.screenHeight == 320) {
-				String win = desc.getAttrs().get("Nokia-MIDlet-Original-Window-Size");
-				if (win == null) win = desc.getAttrs().get("Nokia-MIDlet-Target-Display-Size");
+				String[] keys = {
+						"Nokia-MIDlet-Original-Window-Size",
+						"Nokia-MIDlet-Target-Display-Size",
+						"LGE-MIDlet-Target-Display-Size",
+						"SEMC-Standby-Application-Display-Size",
+						"MIDlet-Screen-Size"
+				};
+				String win = null;
+				for (String k : keys) {
+					win = desc.getAttrs().get(k);
+					if (win != null) break;
+				}
 				if (win != null) {
 					String[] parts = win.trim().split("[,xX\\s]+");
 					if (parts.length == 2) {
 						int w = Integer.parseInt(parts[0]);
 						int h = Integer.parseInt(parts[1]);
+						if (w >= 120 && h >= 120) {
+							params.screenWidth = w;
+							params.screenHeight = h;
+						}
+					}
+				} else {
+					String sw = desc.getAttrs().get("MIDlet-ScreenWidth");
+					String sh = desc.getAttrs().get("MIDlet-ScreenHeight");
+					if (sw != null && sh != null) {
+						int w = Integer.parseInt(sw.trim());
+						int h = Integer.parseInt(sh.trim());
 						if (w >= 120 && h >= 120) {
 							params.screenWidth = w;
 							params.screenHeight = h;

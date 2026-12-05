@@ -837,6 +837,18 @@ public class VirtualKeyboard implements Overlay, Runnable {
 		invalidateOverlay();
 	}
 
+	public boolean isLemuroidTopBarHidden() {
+		return lemuroidPad.isTopBarHidden();
+	}
+
+	public void toggleLemuroidTopBar() {
+		lemuroidPad.toggleTopBar();
+	}
+
+	public void openLemuroidNumpad() {
+		lemuroidPad.openNumpadFromMenu();
+	}
+
 	private boolean isPortrait() {
 		if (screen != null && screen.width() > 0 && screen.height() > 0) {
 			return screen.width() <= screen.height();

@@ -103,6 +103,15 @@ final class DeckGameMenu {
 			VirtualKeyboard padVk = ContextHolder.getVk();
 			if (padVk != null) padVk.cycleLemuroidMode();
 		});
+		addRow(activity, list, "🔢", "Keypad (0-9, *, #)", textPrimary, textSecondary, () -> {
+			dialog.dismiss();
+			VirtualKeyboard padVk = ContextHolder.getVk();
+			if (padVk != null) padVk.openLemuroidNumpad();
+		});
+		if (vk != null) {
+			addSwitchRow(activity, list, "👁", "Hide Top Quick Bar", vk.isLemuroidTopBarHidden(),
+					textPrimary, accentColor, checked -> vk.toggleLemuroidTopBar());
+		}
 		addRow(activity, list, "⬇", "Save Progress (Backup)", textPrimary, textSecondary, () -> {
 			dialog.dismiss();
 			activity.quickSaveData();

@@ -100,19 +100,15 @@ public class Graphics implements
 	}
 
 	private void recordDrawBounds(int x, int y, int w, int h) {
-		if (!trackBounds) return;
+		if (!trackBounds || w <= 0 || h <= 0) return;
 		int tx = x + translateX;
 		int ty = y + translateY;
-		if (tx <= 4 && ty <= 4 && w >= 240 && h >= 240 && w <= 800 && h <= 800) {
-			if ((w == 320 && h == 240)
-					|| (w == 240 && h == 400) || (w == 400 && h == 240)
-					|| (w == 360 && h == 640) || (w == 640 && h == 360)
-					|| (w == 480 && h == 800) || (w == 800 && h == 480)) {
-				if (w > detectedWidth || h > detectedHeight) {
-					detectedWidth = w;
-					detectedHeight = h;
-				}
-			}
+		if (tx < 0 || ty < 0) return;
+		int r = tx + w;
+		int b = ty + h;
+		if (r <= 854 && b <= 854) {
+			if (r > detectedWidth) detectedWidth = r;
+			if (b > detectedHeight) detectedHeight = b;
 		}
 	}
 
@@ -213,6 +209,9 @@ public class Graphics implements
 	}
 
 	public void setClip(int x, int y, int width, int height) {
+		if (x == 0 && y == 0 && width >= 128 && height >= 128) {
+			recordDrawBounds(0, 0, width, height);
+		}
 		clip.set(x, y, x + width, y + height);
 		canvas.setBitmap(null);
 		canvas.setBitmap(image.getBitmap());
