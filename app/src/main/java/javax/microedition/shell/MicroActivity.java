@@ -580,8 +580,8 @@ public class MicroActivity extends AppCompatActivity {
 		VirtualKeyboard vk = ContextHolder.getVk();
 		if (keyCode == KeyEvent.KEYCODE_BACK && vk != null && vk.isLemuroid()) {
 			if ((event.getFlags() & (KeyEvent.FLAG_LONG_PRESS | KeyEvent.FLAG_CANCELED)) == 0) {
-				vk.dispatchKeyDown(VirtualKeyboard.KEY_SOFT_RIGHT);
-				getWindow().getDecorView().postDelayed(() -> vk.dispatchKeyUp(VirtualKeyboard.KEY_SOFT_RIGHT), 60);
+				vk.sendLemuroidSoftRightDown();
+				getWindow().getDecorView().postDelayed(vk::sendLemuroidSoftRightUp, 60);
 			}
 			return true;
 		}

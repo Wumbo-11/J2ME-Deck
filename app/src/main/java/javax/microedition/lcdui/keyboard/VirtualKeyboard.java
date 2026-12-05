@@ -849,6 +849,14 @@ public class VirtualKeyboard implements Overlay, Runnable {
 		lemuroidPad.openNumpadFromMenu();
 	}
 
+	public void sendLemuroidSoftRightDown() {
+		dispatchKeyDown(KEY_SOFT_RIGHT);
+	}
+
+	public void sendLemuroidSoftRightUp() {
+		dispatchKeyUp(KEY_SOFT_RIGHT);
+	}
+
 	private boolean isPortrait() {
 		if (screen != null && screen.width() > 0 && screen.height() > 0) {
 			return screen.width() <= screen.height();
